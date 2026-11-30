@@ -1,11 +1,11 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, deleteUser } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js';
-import { getStorage, ref as storageRef, getDownloadURL } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-storage.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-functions.js';
 import { firebaseConfig } from './firebase-config.js';
+import { uploadShoppingImage as uploadCloudinaryImage, cloudinaryImageUrl, shoppingImageSource, shoppingImageFields, secondaryProfileFields } from './shopping-images.mjs?v=20261130-1';
 
-const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb),storage=getStorage(fb),functions=getFunctions(fb),app=document.getElementById('app');
+const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb),functions=getFunctions(fb),app=document.getElementById('app');
 const WDM_OWNER_UID='cNUIxdJzXIaut7VnoGBx9EAzgRM2';
 const ADULT_CATEGORY='Sex Shop (18+)';
 const D=v=>String(v??'').replace(/\D/g,''),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -31,29 +31,18 @@ async function getProducts(storeId,all=false,kind='all',adultApprovedOnly=false)
 async function bySlug(id){try{const sl=await getDoc(doc(db,'slugs',id));if(!sl.exists())return null;const st=await getDoc(doc(db,'stores',sl.data().storeId));return st.exists()?{id:st.id,...st.data()}:null}catch(e){return null}}
 function rid(s){return s.slug||s.id}
 function productTime(p){const v=p?.createdAt||p?.updatedAt;return typeof v?.toMillis==='function'?v.toMillis():Number(v?.seconds||0)*1000}
-const EMPTY_IMAGE='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
-function imageSources(data,urlKey='imageUrl',pathKey='imagePath'){return{src:String(data?.[urlKey]||'').trim(),path:String(data?.[pathKey]||'').trim()}}
 async function uploadShoppingImage(blob){
   if(!auth.currentUser)throw new Error('Entre na sua conta para enviar fotos.');
-  if(!/^image\/(jpeg|webp|png)$/.test(blob.type)||blob.size>=2*1024*1024)throw new Error('Envie uma imagem JPG, PNG ou WebP de até 2 MB.');
-  const form=new FormData();form.append('file',blob);form.append('upload_preset','wdm-shopping');
-  const response=await fetch('https://api.cloudinary.com/v1_1/mdbbb0io/image/upload',{method:'POST',body:form});
-  const result=await response.json();
-  if(!response.ok||!result.secure_url||!result.public_id)throw new Error(result.error?.message||'Não foi possível enviar a foto ao Cloudinary.');
-  const url=new URL(result.secure_url);
-  if(url.protocol!=='https:'||url.hostname!=='res.cloudinary.com'||!url.pathname.startsWith('/mdbbb0io/'))throw new Error('Endereço de imagem inesperado.');
-  return {url:url.href,publicId:result.public_id};
+  return uploadCloudinaryImage(blob);
 }
-async function recoverImageElement(img){const path=String(img?.dataset?.storagePath||'').trim();if(!path||img.dataset.storageResolving==='1')return;img.dataset.storageResolving='1';try{const url=await getDownloadURL(storageRef(storage,path));img.src=url;img.dataset.fullImage=url;img.dataset.imageNeedsRecovery='0';img.dataset.storageResolved='1'}catch(error){console.warn('Foto não encontrada no Storage:',path,error?.code||error);img.dataset.storageFailed='1'}finally{img.dataset.storageResolving='0'}}
-function productPhoto(p,provider=false){const {src,path}=imageSources(p),label=provider?'serviço':'produto',name=E(p.name||(provider?'Serviço':'Produto'));if(!src&&!path)return `<div class="productPhoto productPhotoPlaceholder" role="img" aria-label="${provider?'Serviço':'Produto'} sem foto">${provider?'🛠️':'📦'}</div>`;return `<img class="productPhoto" src="${E(src||EMPTY_IMAGE)}" alt="Foto de ${E(p.name||label)}" loading="lazy"${src?` data-full-image="${E(src)}"`:''} data-image-name="${name}"${path?` data-storage-path="${E(path)}"`:''}${!src&&path?' data-image-needs-recovery="1"':''} role="button" tabindex="0" title="Clique para ampliar">`}
+function productPhoto(p,provider=false){const src=shoppingImageSource(p),label=provider?'serviço':'produto',name=E(p.name||(provider?'Serviço':'Produto'));if(!src)return `<div class="productPhoto productPhotoPlaceholder" role="img" aria-label="${provider?'Serviço':'Produto'} sem foto">${provider?'🛠️':'📦'}</div>`;return `<img class="productPhoto" src="${E(src)}" alt="Foto de ${E(p.name||label)}" loading="lazy" data-full-image="${E(src)}" data-image-name="${name}" role="button" tabindex="0" title="Clique para ampliar">`}
 function productCard(p,s,showStore=false){const provider=isProvider(s),adult=isAdultStore(s),storeUrl=rid(s),storeHash=`#${provider?'prestador':'loja'}/${encodeURIComponent(storeUrl)}`,phoneNumber=wd(s.whatsapp),thing=provider?'serviço':'produto',action=phoneNumber?`href="https://wa.me/${phoneNumber}?text=${encodeURIComponent(`Olá! Tenho interesse no ${thing} ${p.name} que vi no WDM Shopping.`)}" target="_blank" rel="noreferrer"`:`href="${storeHash}"`,openStore=showStore?` data-store-href="${storeHash}" role="link" tabindex="0" title="Abrir ${provider?'o perfil':'a loja'} ${E(s.name)}"`:'';return `<article class="product ${adult?'adultApprovedProduct':''}" data-product-id="${E(p.id)}" data-photo-decorated="1"${openStore}>${productPhoto(p,provider)}${adult?'<span class="adultProductBadge">18+ · anúncio aprovado</span>':''}${showStore?`<a class="adStore" href="${storeHash}">${E(s.name)}</a>`:''}<h3>${E(p.name)} ${p.featured?'⭐':''}</h3><p class="muted productDescription">${E(p.description||(provider?'Peça os detalhes diretamente ao profissional.':'Consulte os detalhes diretamente com a loja.'))}</p><div class="productPriceLine">${provider&&!p.price?'<span class="price">Sob orçamento</span>':`${provider?'<small class="pricePrefix">A partir de</small>':''}${p.oldPrice?`<span class="old">${money(p.oldPrice)}</span>`:''}<span class="price">${money(p.price)}</span>`}</div><a class="wa" ${action}>${phoneNumber?(provider?'Pedir orçamento':'Pedir no WhatsApp'):(provider?'Ver perfil':'Ver na loja')}</a></article>`}
-function bannerImage(s){const url=String(s.bannerImageUrl||'');try{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='res.cloudinary.com'||!u.pathname.startsWith('/mdbbb0io/'))return '';return `<img src="${E(u.href)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit" loading="lazy" onerror="this.hidden=true">`}catch{return ''}}
-function profileVisual(s,cls='avatar'){const {src,path}=imageSources(s,'profileImageUrl','profileImagePath'),name=E(s.name||'Prestador');if(!src&&!path)return `<div class="${cls}">${E(s.initials||initials(s.name))}</div>`;return `<img class="${cls} profilePhoto" src="${E(src||EMPTY_IMAGE)}" alt="Foto de ${E(s.name||'prestador')}" loading="lazy"${src?` data-full-image="${E(src)}"`:''} data-image-name="${name}"${path?` data-storage-path="${E(path)}"`:''}${!src&&path?' data-image-needs-recovery="1"':''} role="button" tabindex="0" title="Clique para ampliar">`}
+function bannerImage(s){const url=cloudinaryImageUrl(shoppingImageSource(s,'bannerImageUrl','bannerImagePath'));if(!url)return '';return `<img src="${E(url)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit" loading="lazy" onerror="this.hidden=true">`}
+function profileVisual(s,cls='avatar'){const src=shoppingImageSource(s,'profileImageUrl','profileImagePath'),name=E(s.name||'Prestador');if(!src)return `<div class="${cls}">${E(s.initials||initials(s.name))}</div>`;return `<img class="${cls} profilePhoto" src="${E(src)}" alt="Foto de ${E(s.name||'prestador')}" loading="lazy" data-full-image="${E(src)}" data-image-name="${name}" role="button" tabindex="0" title="Clique para ampliar">`}
 
 function openProductImage(url,name){let viewer=document.getElementById('productImageViewer');if(!viewer){viewer=document.createElement('div');viewer.id='productImageViewer';viewer.className='imageViewer';viewer.innerHTML='<button class="imageViewerClose" type="button" aria-label="Fechar imagem">×</button><img alt=""><span></span>';document.body.appendChild(viewer)}viewer.querySelector('img').src=url;viewer.querySelector('img').alt=`Foto ampliada de ${name}`;viewer.querySelector('span').textContent=name;viewer.classList.add('on');document.body.classList.add('imageViewerOpen')}
 function closeProductImage(){const viewer=document.getElementById('productImageViewer');viewer?.classList.remove('on');document.body.classList.remove('imageViewerOpen')}
 
-function imageError(err){const c=err?.code||'';return ({'storage/unauthorized':'O Firebase bloqueou o envio da foto. Confira se você entrou com a conta dona desta loja.','storage/bucket-not-found':'O armazenamento de fotos não foi encontrado.','storage/quota-exceeded':'O limite do armazenamento foi atingido.','storage/retry-limit-exceeded':'A conexão falhou durante o envio. Tente novamente.'})[c]||err?.message||'Não foi possível enviar a foto.'}
 async function bitmapFrom(file){if('createImageBitmap'in window){try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch{try{return await createImageBitmap(file)}catch{}}}const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(new Error('Não foi possível ler esta imagem.'));img.src=url});return img}finally{URL.revokeObjectURL(url)}}
 function canvasBlob(canvas,type,quality){return new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(new Error('Não foi possível preparar a foto.')),type,quality))}
 async function prepareImage(file){if(!file?.type?.startsWith('image/'))throw new Error('Escolha um arquivo de imagem.');if(file.size>25*1024*1024)throw new Error('Escolha uma foto de até 25 MB.');const bitmap=await bitmapFrom(file),width=bitmap.width||bitmap.naturalWidth,height=bitmap.height||bitmap.naturalHeight;if(!width||!height)throw new Error('Não foi possível identificar o tamanho da foto.');if(file.size<=650*1024&&Math.max(width,height)<=1600&&/image\/(jpeg|webp)/i.test(file.type)){bitmap.close?.();return file}let blob=null;for(const [max,quality] of [[1400,.82],[1280,.76],[1120,.70]]){const scale=Math.min(1,max/Math.max(width,height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);try{blob=await canvasBlob(canvas,'image/webp',quality)}catch{blob=await canvasBlob(canvas,'image/jpeg',quality)}if(blob.size<1500*1024)break}bitmap.close?.();if(!blob||blob.size>=2*1024*1024)throw new Error('Não foi possível reduzir a foto para o limite permitido.');return blob}
@@ -118,8 +107,85 @@ async function panel(mode=''){
  const sf=document.getElementById('storeForm'),pf=document.getElementById('prodForm'),phoneEl=document.getElementById('phoneField'),price=document.getElementById('price'),old=document.getElementById('oldPrice'),photoInput=document.getElementById('productPhoto'),photoPreview=document.getElementById('productPhotoPreview'),photoImg=document.getElementById('productPhotoPreviewImg'),photoHint=document.getElementById('productPhotoHint'),removePhoto=document.getElementById('removePhotoLabel'),profileInput=document.getElementById('profilePhoto'),profilePreview=document.getElementById('profilePhotoPreview'),profileImg=document.getElementById('profilePhotoPreviewImg'),profileHint=document.getElementById('profilePhotoHint'),removeProfile=document.getElementById('removeProfilePhotoLabel'),save=document.getElementById('saveSt'),pst=document.getElementById('prodSt'),list=document.getElementById('plist');let previewUrl='',profilePreviewUrl='',editingImagePath='';phoneEl.oninput=e=>e.target.value=phone(e.target.value);for(const el of[price,old].filter(Boolean))el.oninput=e=>e.target.value=D(e.target.value)?money(pm(e.target.value)):'';photoInput.onchange=()=>{const file=photoInput.files?.[0];if(!file)return;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);photoImg.src=previewUrl;photoPreview.classList.add('on');photoHint.textContent=`Foto selecionada. Agora clique em Salvar ${provider?'serviço':'produto'}.`;pf.elements.removePhoto.checked=false};if(profileInput)profileInput.onchange=()=>{const file=profileInput.files?.[0];if(!file)return;if(profilePreviewUrl)URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=URL.createObjectURL(file);profileImg.src=profilePreviewUrl;profilePreview.classList.add('on');profileHint.textContent='Foto selecionada. Agora salve as alterações.';sf.elements.removeProfilePhoto.checked=false;removeProfile.style.display='flex'};document.getElementById('logout').onclick=async()=>{await signOut(auth);location.hash='#home'};
  const descriptionField=pf.elements.description,lineCount=document.getElementById('descriptionLineCount'),enforceDescription=()=>{const original=descriptionField.value,limited=limitLines(original);if(original!==limited)descriptionField.value=limited;const lines=limited?limited.split('\n').length:0;lineCount.textContent=`${lines}/6 linhas${original!==limited?' · limite atingido':''}`;lineCount.classList.toggle('limit',lines===6)};descriptionField.oninput=enforceDescription;enforceDescription();
  const bannerInput=document.getElementById('bannerPhoto'),bannerPreview=document.getElementById('bannerPreview');let bannerPreviewUrl='';if(bannerInput){bannerInput.onchange=()=>{const file=bannerInput.files?.[0];if(!file)return;if(bannerPreviewUrl)URL.revokeObjectURL(bannerPreviewUrl);bannerPreviewUrl=URL.createObjectURL(file);bannerPreview.src=bannerPreviewUrl;bannerPreview.hidden=false;sf.elements.removeBanner.checked=false};sf.elements.removeBanner.onchange=()=>{bannerPreview.hidden=sf.elements.removeBanner.checked||!bannerPreview.getAttribute('src');if(sf.elements.removeBanner.checked)bannerInput.value=''}}
- sf.onsubmit=async e=>{e.preventDefault();const f=new FormData(sf),data={name:String(f.get('name')).trim(),category:adultStore?ADULT_CATEGORY:String(f.get('category')),initials:initials(f.get('name')),whatsapp:wd(f.get('phone')),instagram:String(f.get('instagram')).trim(),primary:String(f.get('primary')),description:String(f.get('description')).trim(),promo:String(f.get('promo')).trim(),location:String(f.get('location')||'').trim(),published:f.get('published')==='on',updatedAt:serverTimestamp()},button=sf.querySelector('button[type="submit"]');button.disabled=true;save.className='status';try{if(!provider&&data.category===ADULT_CATEGORY&&uid!==WDM_OWNER_UID){const subDoc=await getDoc(doc(db,'subscriptions',uid)),sub=subDoc.exists()?subDoc.data():{};if(sub.provider==='stripe'&&sub.entitled===true)throw new Error('Lojas Sex Shop usam liberação manual. Fale com o suporte antes de mudar a categoria para cancelar a cobrança Stripe com segurança.')}let oldPath=String(s.profileImagePath||''),newPath='';const file=profileInput?.files?.[0];if(file){save.textContent='Preparando e enviando a foto do perfil...';const blob=await prepareImage(file),ext=blob.type==='image/webp'?'webp':'jpg';newPath=`stores/${account.id}/products/${role}-profile/avatar-${Date.now()}.${ext}`;const uploaded=await uploadShoppingImage(blob);data.profileImageUrl=uploaded.url;data.profileImagePath='';data.profileImagePublicId=uploaded.publicId;data.profileImageBytes=blob.size}else if(f.get('removeProfilePhoto')==='on'){data.profileImageUrl='';data.profileImagePath='';data.profileImagePublicId='';data.profileImageBytes=0}if(!provider){const bannerFile=bannerInput?.files?.[0];if(bannerFile){save.textContent='Preparando e enviando o banner...';const blob=await prepareImage(bannerFile),uploaded=await uploadShoppingImage(blob);data.bannerImageUrl=uploaded.url;data.bannerImagePublicId=uploaded.publicId;data.bannerImageBytes=blob.size}else if(f.get('removeBanner')==='on'){data.bannerImageUrl='';data.bannerImagePublicId='';data.bannerImageBytes=0}}const primary=primaryRole(account),rolePublished=data.published,flag=provider?'providerPublished':'storePublished',otherPublished=provider?(account.storePublished!==false):(account.providerPublished!==false),publicPublished=account.accountType==='both'?(rolePublished||otherPublished):rolePublished,payload=primary===role?{...data,primaryRole:primary,published:publicPublished,[flag]:rolePublished}:{accountType:'both',primaryRole:primary,[`${role}Profile`]:{...(account[`${role}Profile`]||{}),...data},[flag]:rolePublished,published:publicPublished,updatedAt:serverTimestamp()};await updateDoc(doc(db,'stores',account.id),payload);save.textContent=provider?'Perfil profissional salvo':'Loja salva';setTimeout(()=>{if(location.hash.startsWith('#painel'))route()},650)}catch(x){save.className='status err';save.textContent=x?.code?.startsWith('storage/')?imageError(x):msg(x);button.disabled=false}};
- pf.onsubmit=async e=>{e.preventDefault();const f=new FormData(pf),id=String(f.get('id')||''),data={name:String(f.get('name')).trim(),price:pm(f.get('price')),oldPrice:pm(f.get('oldPrice')),description:limitLines(f.get('description')).trim(),listingType:provider?'service':'product',featured:f.get('featured')==='on',active:f.get('active')==='on',updatedAt:serverTimestamp(),...(adultStore?{adultApprovalStatus:'pending',adultApproved:false,adultRejectedReason:'',adultSubmittedAt:serverTimestamp()}:{})},button=pf.querySelector('button[type="submit"]');if(!data.name||(!provider&&data.price<=0)){pst.className='status err';pst.textContent=provider?'Informe o nome do serviço.':'Informe nome e preço maior que zero.';return}button.disabled=true;pst.className='status';try{const refDoc=id?doc(db,'stores',account.id,'products',id):doc(collection(db,'stores',account.id,'products'));let oldPath=editingImagePath,newPath='';const file=photoInput.files?.[0];if(file){pst.textContent='Preparando e enviando a foto...';const blob=await prepareImage(file),ext=blob.type==='image/webp'?'webp':'jpg';newPath=`stores/${account.id}/products/${refDoc.id}/cover-${Date.now()}.${ext}`;const uploaded=await uploadShoppingImage(blob);data.imageUrl=uploaded.url;data.imagePath='';data.imagePublicId=uploaded.publicId;data.imageBytes=blob.size}else if(f.get('removePhoto')==='on'){data.imageUrl='';data.imagePath='';data.imagePublicId='';data.imageBytes=0}pst.textContent=adultStore?'Enviando o produto para aprovação...':`Salvando ${provider?'o serviço':'o produto'}...`;await setDoc(refDoc,{...data,...(id?{}:{createdAt:serverTimestamp()})},{merge:true});pst.textContent=adultStore?'Produto enviado. Aguarde a aprovação do administrador.':`${provider?'Serviço':'Produto'} e foto salvos`;setTimeout(()=>{if(location.hash.startsWith('#painel'))route()},700)}catch(x){console.error('Falha ao salvar anúncio/foto:',x);pst.className='status err';pst.textContent=x?.code?.startsWith('storage/')?imageError(x):msg(x);button.disabled=false}};
+ sf.onsubmit=async e=>{
+  e.preventDefault();
+  const f=new FormData(sf),button=sf.querySelector('button[type="submit"]');
+  const data={
+   name:String(f.get('name')).trim(),category:adultStore?ADULT_CATEGORY:String(f.get('category')),
+   initials:initials(f.get('name')),whatsapp:wd(f.get('phone')),instagram:String(f.get('instagram')).trim(),
+   primary:String(f.get('primary')),description:String(f.get('description')).trim(),
+   promo:String(f.get('promo')).trim(),location:String(f.get('location')||'').trim(),
+   published:f.get('published')==='on',updatedAt:serverTimestamp()
+  };
+  button.disabled=true;save.className='status';
+  try{
+   if(!provider&&data.category===ADULT_CATEGORY&&uid!==WDM_OWNER_UID){
+    const subDoc=await getDoc(doc(db,'subscriptions',uid)),sub=subDoc.exists()?subDoc.data():{};
+    if(sub.provider==='stripe'&&sub.entitled===true)throw new Error('Lojas Sex Shop usam liberação manual. Fale com o suporte antes de mudar a categoria para cancelar a cobrança Stripe com segurança.');
+   }
+   const file=profileInput?.files?.[0];
+   if(file){
+    save.textContent='Preparando e enviando a foto do perfil...';
+    const blob=await prepareImage(file),uploaded=await uploadShoppingImage(blob);
+    Object.assign(data,shoppingImageFields(uploaded,blob.size,'profileImage'));
+   }else if(f.get('removeProfilePhoto')==='on'){
+    Object.assign(data,shoppingImageFields(null,0,'profileImage'));
+   }
+   if(!provider){
+    const bannerFile=bannerInput?.files?.[0];
+    if(bannerFile){
+     save.textContent='Preparando e enviando o banner...';
+     const blob=await prepareImage(bannerFile),uploaded=await uploadShoppingImage(blob);
+     Object.assign(data,shoppingImageFields(uploaded,blob.size,'bannerImage'));
+    }else if(f.get('removeBanner')==='on'){
+     Object.assign(data,shoppingImageFields(null,0,'bannerImage'));
+    }
+   }
+   const primary=primaryRole(account),rolePublished=data.published,flag=provider?'providerPublished':'storePublished';
+   const otherPublished=provider?(account.storePublished!==false):(account.providerPublished!==false);
+   const publicPublished=account.accountType==='both'?(rolePublished||otherPublished):rolePublished;
+   const payload=primary===role
+    ? {...data,primaryRole:primary,published:publicPublished,[flag]:rolePublished}
+    : {accountType:'both',primaryRole:primary,...secondaryProfileFields(role,data),[flag]:rolePublished,published:publicPublished,updatedAt:serverTimestamp()};
+   await updateDoc(doc(db,'stores',account.id),payload);
+   save.textContent=provider?'Perfil profissional salvo':'Loja salva';
+   setTimeout(()=>{if(location.hash.startsWith('#painel'))route()},650);
+  }catch(x){
+   save.className='status err';save.textContent=msg(x);button.disabled=false;
+  }
+ };
+ pf.onsubmit=async e=>{
+  e.preventDefault();
+  const f=new FormData(pf),id=String(f.get('id')||''),button=pf.querySelector('button[type="submit"]');
+  const data={
+   name:String(f.get('name')).trim(),price:pm(f.get('price')),oldPrice:pm(f.get('oldPrice')),
+   description:limitLines(f.get('description')).trim(),listingType:provider?'service':'product',
+   featured:f.get('featured')==='on',active:f.get('active')==='on',updatedAt:serverTimestamp(),
+   ...(adultStore?{adultApprovalStatus:'pending',adultApproved:false,adultRejectedReason:'',adultSubmittedAt:serverTimestamp()}:{})
+  };
+  if(!data.name||(!provider&&data.price<=0)){
+   pst.className='status err';pst.textContent=provider?'Informe o nome do serviço.':'Informe nome e preço maior que zero.';return;
+  }
+  button.disabled=true;pst.className='status';
+  try{
+   const refDoc=id?doc(db,'stores',account.id,'products',id):doc(collection(db,'stores',account.id,'products'));
+   const file=photoInput.files?.[0];
+   if(file){
+    pst.textContent='Preparando e enviando a foto...';
+    const blob=await prepareImage(file),uploaded=await uploadShoppingImage(blob);
+    Object.assign(data,shoppingImageFields(uploaded,blob.size));
+   }else if(f.get('removePhoto')==='on'){
+    Object.assign(data,shoppingImageFields(null,0));
+   }
+   pst.textContent=adultStore?'Enviando o produto para aprovação...':`Salvando ${provider?'o serviço':'o produto'}...`;
+   await setDoc(refDoc,{...data,...(id?{}:{createdAt:serverTimestamp()})},{merge:true});
+   pst.textContent=adultStore?'Produto enviado. Aguarde a aprovação do administrador.':`${provider?'Serviço':'Produto'} e foto salvos`;
+   setTimeout(()=>{if(location.hash.startsWith('#painel'))route()},700);
+  }catch(x){
+   console.error('Falha ao salvar anúncio/foto:',x);
+   pst.className='status err';pst.textContent=msg(x);button.disabled=false;
+  }
+ };
  const draw=async()=>{const arr=await getProducts(account.id,true,provider?'service':'product'),approvalLabel=p=>({approved:'Aprovado para a home',rejected:'Rejeitado',pending:'Aguardando aprovação'})[String(p.adultApprovalStatus||'pending')]||'Aguardando aprovação';list.innerHTML=arr.length?arr.map(p=>`<div class="prod" data-photo-decorated="1"><div class="prodMain">${p.imageUrl?`<img class="prodThumb" src="${E(p.imageUrl)}" alt="" loading="lazy">`:''}<b>${E(p.name)} ${p.featured?'⭐':''}</b>${adultStore?`<span class="approvalState approval-${E(p.adultApprovalStatus||'pending')}">${E(approvalLabel(p))}</span>`:''}<span class="old">${p.oldPrice?money(p.oldPrice):''}</span><span class="price">${provider&&!p.price?'Sob orçamento':money(p.price)}</span><div class="muted">${E(p.description||'')}</div>${p.adultRejectedReason?`<div class="adminReason">Motivo: ${E(p.adultRejectedReason)}</div>`:''}</div><div class="prodBtns"><button class="mini" data-edit="${E(p.id)}">Editar</button><button class="mini danger" data-del="${E(p.id)}">Excluir</button></div></div>`).join(''):`<div class="note">Nenhum ${provider?'serviço':'produto'} cadastrado ainda.</div>`;list.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const refDoc=doc(db,'stores',account.id,'products',b.dataset.del),snap=await getDoc(refDoc),imagePath=snap.exists()?String(snap.data().imagePath||''):'';await deleteDoc(refDoc);await draw()});list.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const d=await getDoc(doc(db,'stores',account.id,'products',b.dataset.edit));if(!d.exists())return;const p={id:d.id,...d.data()};pf.elements.id.value=p.id;pf.elements.name.value=p.name;price.value=p.price?money(p.price):'';if(old)old.value=p.oldPrice?money(p.oldPrice):'';pf.elements.description.value=limitLines(p.description||'');enforceDescription();pf.elements.featured.checked=!!p.featured;pf.elements.active.checked=p.active!==false;pf.elements.removePhoto.checked=false;photoInput.value='';editingImagePath=String(p.imagePath||'');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}if(p.imageUrl){photoImg.src=p.imageUrl;photoPreview.classList.add('on');photoHint.textContent='Foto atual. Escolha outra para substituir.';removePhoto.style.display='flex'}else{photoImg.removeAttribute('src');photoPreview.classList.remove('on');photoHint.textContent='Escolha uma foto e aguarde a prévia aparecer.';removePhoto.style.display='none'}pf.scrollIntoView({behavior:'smooth'})})};await draw()
 }
 
@@ -159,10 +225,6 @@ async function route(){
  }catch(e){console.error(e);app.innerHTML=`<div class="authWrap"><section class="auth"><h1>Não foi possível carregar</h1><p class="muted">${E(msg(e))}</p><a class="btn" href="#home">Voltar ao início</a></section></div>`}
  finally{busy=false}
 }
-document.addEventListener('error',event=>{const img=event.target;if(!(img instanceof HTMLImageElement)||!img.dataset?.storagePath)return;recoverImageElement(img)},true);
-const imageRecoveryObserver=new MutationObserver(()=>{document.querySelectorAll('img[data-image-needs-recovery="1"][data-storage-path]').forEach(recoverImageElement)});
-imageRecoveryObserver.observe(app,{childList:true,subtree:true});
-document.querySelectorAll('img[data-image-needs-recovery="1"][data-storage-path]').forEach(recoverImageElement);
 document.addEventListener('click',event=>{const photo=event.target.closest?.('[data-full-image]');if(photo){event.preventDefault();event.stopPropagation();openProductImage(photo.dataset.fullImage,photo.dataset.imageName||'Produto');return}if(event.target.closest?.('.imageViewerClose')||event.target.id==='productImageViewer'){closeProductImage();return}const card=event.target.closest?.('[data-store-href]');if(card&&!event.target.closest?.('a,button,input,label'))location.hash=card.dataset.storeHref});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeProductImage();return}const photo=event.target.closest?.('[data-full-image]');if(photo&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openProductImage(photo.dataset.fullImage,photo.dataset.imageName||'Produto');return}const card=event.target.closest?.('[data-store-href]');if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();location.hash=card.dataset.storeHref}});
 window.addEventListener('hashchange',route);onAuthStateChanged(auth,()=>route());

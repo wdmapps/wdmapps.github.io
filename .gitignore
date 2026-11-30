@@ -13,3 +13,16 @@ Desktop.ini
 .wrangler/
 wrangler.toml
 
+# Local-only image migration tooling and secrets (never deploy/commit data)
+shopping/migration/node_modules/
+shopping/migration/.env*
+shopping/migration/*credentials*.json
+shopping/migration/*service-account*.json
+shopping/migration/backups/
+shopping/migration/reports/
+shopping/migration/state/
+
+# Administrative keys must never be versioned, regardless of folder.
+**/*firebase-adminsdk*.json
+**/*service-account*.json
+
