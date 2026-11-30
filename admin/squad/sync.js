@@ -21,6 +21,7 @@ function applyState(next){
   normalizeState();
 }
 function recordConflicts(items){
+  syncConflicts=syncConflicts.filter(c=>!(c.path?.length===2&&['leads','leadCandidates'].includes(c.path[0])&&c.localDeleted&&!(state[c.path[0]]||[]).some(x=>x.id===c.path[1])));
   for(const item of items){const key=JSON.stringify(item);if(!syncConflicts.some(x=>JSON.stringify(x)===key))syncConflicts.push(item);}
   try{localStorage.setItem('wdm_squad_conflicts',JSON.stringify(syncConflicts));}catch(_){}
 }

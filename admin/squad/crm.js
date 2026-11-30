@@ -93,14 +93,8 @@ function renderLeadCleanup(){
   if(backup)panel.innerHTML='<div><strong>Última limpeza: '+backup.leads.length+' lead(s) e '+backup.leadCandidates.length+' sugestão(ões).</strong><p class="tiny muted">Você pode desfazer esta limpeza neste navegador, inclusive após recarregar a página.</p></div><button class="btn" onclick="undoLeadCleanup()" '+(busy?'disabled':'')+'>↶ Desfazer última limpeza</button>';
 }
 function openClearLeadsModal(){
-  if(leadCleanupBusy)return;
-  if(leadOperationsRunning())return alert('Aguarde a pesquisa ou análise terminar antes de limpar os leads.');
-  const selection={leads:state.leads.map(x=>x.id),leadCandidates:state.leadCandidates.map(x=>x.id)};
-  if(!selection.leads.length&&!selection.leadCandidates.length)return;
-  document.getElementById('modalTitle').textContent='Limpar todos os leads';
-  document.getElementById('modalBody').innerHTML='<p>Remover <strong>'+selection.leads.length+' lead(s) do funil</strong> e <strong>'+selection.leadCandidates.length+' sugestão(ões) do Radar</strong>?</p><p class="tiny muted">Inclui todos os status, mesmo com filtros ativos. A última limpeza poderá ser desfeita neste navegador. Uma nova limpeza substituirá essa cópia.</p><div class="row-actions" style="justify-content:flex-end"><button class="btn" onclick="closeModal(\'formModal\')">Cancelar</button><button class="btn danger" id="confirmClearAllLeads">Remover todos</button></div>';
-  document.getElementById('confirmClearAllLeads').onclick=()=>clearAllLeads(selection);
-  openModal('formModal');
+  if(leadCleanupBusy||leadOperationsRunning())return;
+  return clearAllLeads({leads:state.leads.map(x=>x.id),leadCandidates:state.leadCandidates.map(x=>x.id),all:true});
 }
 async function clearAllLeads(selection){
   if(leadCleanupBusy)return;
@@ -115,6 +109,7 @@ async function clearAllLeads(selection){
   try{
     state.leads=state.leads.filter(x=>!leadIds.has(x.id));
     state.leadCandidates=state.leadCandidates.filter(x=>!candidateIds.has(x.id));
+    if(selection.all)state.radarLeadSearch=null;
     addActivity('🗑️','Leads e sugestões removidos',backup.leads.length+' lead(s) e '+backup.leadCandidates.length+' sugestão(ões). Cópia para desfazer neste navegador.');
     closeModal('formModal');await saveState();
   }finally{leadCleanupBusy=false;renderLeads();}

@@ -21,6 +21,7 @@
       }
       return out;
     }
+    if(path.length===2&&['leads','leadCandidates'].includes(path[0])&&(local===undefined||remote===undefined)&&base!==undefined)return undefined;
     conflicts.push({path,local:clone(local)??null,remote:clone(remote)??null,deleted:remote===undefined,localDeleted:local===undefined});
     return clone(remote);
   }
