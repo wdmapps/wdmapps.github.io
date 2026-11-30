@@ -803,6 +803,8 @@ function parseRadarLeadBlocks(text,query){
       site:safePublicUrl(data.SITE),contact:String(data.CONTATO||'').replace(/^(não encontrado|não informado|—|-)$/i,'').slice(0,180),
       siteStatus:String(data.STATUS_SITE||(!safePublicUrl(data.SITE)?'NAO_CONFIRMADO':'COM_SITE')).trim().toUpperCase().slice(0,40),
       siteEvidence:String(data.EVIDENCIA_SITE||'').trim().slice(0,420),
+      siteIssue:String(data.PROBLEMA_SITE||'').trim().toUpperCase(),
+      siteIssueUrl:safePublicUrl(data.URL_PROBLEMA),
       googleRating:String(data.GOOGLE_NOTA||'').trim().slice(0,20),
       googleReviews:String(data.GOOGLE_AVALIACOES||'').trim().slice(0,30),
       socialActive:String(data.REDES_ATIVAS||'NAO_CONFIRMADO').trim().toUpperCase().slice(0,30),
@@ -822,7 +824,7 @@ function openRadarLeadModal(){
     '<input id="rlRegion" required placeholder="Brasil, estado, cidade ou região" value="Brasil">'+
     '<input id="rlSegment" placeholder="Segmento (opcional)" value="">'+
     '<select id="rlQty"><option value="5">5 empresas</option><option value="8">8 empresas</option><option value="10" selected>10 empresas</option></select>'+
-    '<select id="rlSiteMode"><option value="no-site" selected>🔥 Somente empresas sem site</option><option value="weak">⚠ Sem site ou com site fraco</option><option value="any">🌐 Qualquer oportunidade digital</option></select>'+
+    '<select id="rlSiteMode"><option value="no-site" selected>🔥 Somente empresas sem site</option><option value="weak">⚠ Sem site ou com site fraco</option><option value="any">🌐 Sem site ou com falha técnica grave</option></select>'+
     '<div class="full tiny muted">Use “Brasil” para busca nacional ou informe um estado/cidade quando quiser restringir. Radar descobre os candidatos e Scout faz uma segunda validação antes de eles aparecerem aqui.</div>'+
     '<textarea class="full" id="rlNotes" placeholder="Algum foco? Ex.: oficinas, clínicas, construção, comércio...">Priorize empresas ativas com potencial real para contratar site, sistema web, automação ou melhoria de presença digital. Evite grandes redes e franquias quando houver opção local.</textarea>'+
     '<div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" onclick="closeModal(\'formModal\')">Cancelar</button><button class="btn primary">📡 Iniciar varredura</button></div></form>';
@@ -854,7 +856,9 @@ function radarOutputFormat(){
     'CIDADE: cidade/UF',
     'SITE: URL do site oficial próprio ou -',
     'STATUS_SITE: SEM_SITE, SITE_FRACO, COM_SITE ou NAO_CONFIRMADO',
-    'EVIDENCIA_SITE: evidência curta de como a situação do site foi verificada',
+    'EVIDENCIA_SITE: evidência curta, específica e verificável; nunca invente testes ou resultados',
+    'PROBLEMA_SITE: HTTP_ERRO, SITE_FORA, CERTIFICADO_INVALIDO, PAGINA_ESSENCIAL_QUEBRADA ou NENHUM. Use um problema somente se observado diretamente, não por suposição.',
+    'URL_PROBLEMA: URL exata da página com o problema observado ou -',
     'GOOGLE_NOTA: nota pública atual no Google, como 4.7, ou -',
     'GOOGLE_AVALIACOES: quantidade de avaliações, apenas número, ou -',
     'REDES_ATIVAS: SIM, NAO ou NAO_CONFIRMADO',
@@ -884,15 +888,24 @@ function radarDiscoveryRounds(region,segment){
     {label:'serviços e comércio',focus:'Varie entre serviços locais, oficinas, construção, estética, alimentação, lojas especializadas, manutenção, clínicas independentes e pequenas empresas B2B.'}
   ];
 }
+function radarDirectorySource(url){
+  try{const u=new URL(url),h=u.hostname.toLowerCase().replace(/^www\./,'');
+    return ['instagram.com','facebook.com','fb.com','tiktok.com','linkedin.com','linktr.ee','google.com','google.com.br','maps.app.goo.gl','goo.gl','guiamais.com.br','telelistas.net','apontador.com.br','econodata.com.br','solutudo.com.br','ifood.com.br'].some(d=>h===d||h.endsWith('.'+d));
+  }catch(_){return false}
+}
 function radarFilterByMode(items,siteMode){
   return (items||[]).filter(x=>{
     const status=String(x.siteStatus||'NAO_CONFIRMADO').toUpperCase();
     const site=safePublicUrl(x.site);
     const evidence=String(x.siteEvidence||'').trim();
     const source=safePublicUrl(x.sourceUrl)||safePublicUrl(x.socialUrl);
-    if(siteMode==='no-site')return status==='SEM_SITE'&&!site&&!!evidence&&!!source;
-    if(siteMode==='weak')return ['SEM_SITE','SITE_FRACO'].includes(status)&&!!evidence&&!!source;
-    return ['SEM_SITE','SITE_FRACO','COM_SITE'].includes(status)&&!!source;
+    if(!evidence||!source)return false;
+    const absent=status==='SEM_SITE'&&!site&&radarDirectorySource(source);
+    const issue=safePublicUrl(x.siteIssueUrl);
+    let sameHost=false;
+    if(site&&issue){const host=u=>new URL(u).hostname.toLowerCase().replace(/^www\./,'');sameHost=host(site)===host(issue);}
+    const weak=status==='SITE_FRACO'&&!!site&&sameHost&&['HTTP_ERRO','SITE_FORA','CERTIFICADO_INVALIDO','PAGINA_ESSENCIAL_QUEBRADA'].includes(x.siteIssue);
+    return siteMode==='no-site'?absent:absent||weak;
   });
 }
 async function validateRadarCandidates(idToken,pool,siteMode,region,segment,qty){
@@ -901,7 +914,7 @@ async function validateRadarCandidates(idToken,pool,siteMode,region,segment,qty)
   for(let offset=0;offset<maxPool&&accepted.length<qty;offset+=8){
     const batch=pool.slice(offset,offset+8);
     const list=batch.map((x,i)=>(i+1)+'. '+x.company+' | '+(x.city||region)+' | site informado: '+(x.site||'-')+' | fonte: '+(x.sourceUrl||x.socialUrl||'-')).join('\n');
-    const rule=siteMode==='any'?'Confirme a empresa, a fonte e uma oportunidade digital real; descarte incertezas e não invente defeitos.':siteMode==='no-site'
+    const rule=siteMode==='any'?'Aprove apenas empresas sem site próprio encontrado após pesquisa ou com defeito técnico grave observado. Descarte sites funcionais, mesmo que haja outros serviços possíveis.':siteMode==='no-site'
       ?'Aprove SOMENTE empresas em que você confirmou, após nova pesquisa, que NÃO existe site oficial próprio. Se encontrar site oficial ou houver dúvida, descarte.'
       :'Aprove somente SEM_SITE ou SITE_FRACO. SITE_FRACO exige problema público concreto e verificável; se o site estiver bom/atual e não houver lacuna clara, descarte.';
     const objective=[
@@ -911,7 +924,8 @@ async function validateRadarCandidates(idToken,pool,siteMode,region,segment,qty)
       rule,
       'Pesquise novamente nome + cidade e também nome + site, website e www. Confira resultados de busca, Perfil da Empresa no Google e links/bio das redes sociais.',
       'Instagram, Facebook, Linktree, catálogo, marketplace e Perfil da Empresa no Google NÃO contam como site oficial próprio.',
-      'Não marque SITE_FRACO por gosto visual. Exija algo observável: site quebrado, sem HTTPS, problema mobile evidente, páginas essenciais com erro, conteúdo claramente abandonado ou contato/conversão seriamente deficientes.',
+      'Não marque SITE_FRACO por gosto visual, ausência de recursos opcionais ou sugestões genéricas. Exija erro HTTP, indisponibilidade, certificado inválido ou página essencial quebrada, observado diretamente, com URL exata. Se não conseguiu verificar, descarte.',
+      'Para SEM_SITE, procure também nome sem cidade, domínio da marca, matriz e franquias. Se houver site da marca funcional, descarte. Use como FONTE um perfil público em rede social, mapa ou diretório; não esconda um domínio oficial encontrado.',
       'EMPRESAS PARA VALIDAR:\n'+list,
       ...radarOutputFormat()
     ].filter(Boolean).join('\n');
