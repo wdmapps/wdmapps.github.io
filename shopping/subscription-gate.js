@@ -3,6 +3,7 @@ import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signOut } 
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-functions.js';
 
+const FREE_MODE = true;
 window.wdmSubscriptionPanelAccess = false;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -314,7 +315,7 @@ async function renderOnboarding(user) {
   appRoot.innerHTML = `
     <div class="onboard">
       <section class="auth">
-        <span class="ey">Assinatura confirmada ✓</span>
+        <span class="ey">Acesso gratuito ✓</span>
         <h1>${providerAccount ? 'Agora vamos criar seu perfil profissional' : 'Agora vamos criar sua loja'}</h1>
         <p class="muted">Esses dados poderão ser alterados depois no painel.</p>
         <form id="storeOnboarding" class="form">
@@ -377,7 +378,7 @@ async function renderOnboarding(user) {
     } catch (error) {
       st.className = 'status err';
       st.textContent = error?.code === 'permission-denied'
-        ? 'A assinatura ainda não foi liberada pelas regras do sistema.'
+        ? 'Não foi possível publicar. Confira a liberação do acesso gratuito no sistema.'
         : (error?.message || 'Não foi possível criar a loja.');
     }
   };
@@ -390,6 +391,7 @@ async function installBillingBar() {
   if (document.getElementById('wdmBillingBar')) return;
   const firstPanel = document.querySelector('.panelWrap .panel');
   if (!firstPanel) return;
+  if (FREE_MODE) return;
   const data = await subscription(uid).catch(() => null);
   if (!sameUser(uid) || !location.hash.startsWith('#painel')) return;
   if (!entitled(data) || document.getElementById('wdmBillingBar')) return;
@@ -412,9 +414,9 @@ async function guardPanel(force = false) {
   busy = true;
   try {
     const isOwner = uid === WDM_OWNER_UID;
-    const sub = isOwner ? null : await subscription(uid).catch(() => null);
+    const sub = isOwner || FREE_MODE ? null : await subscription(uid).catch(() => null);
     if (!sameUser(uid) || !location.hash.startsWith('#painel')) return;
-    if (!isOwner && !entitled(sub)) {
+    if (!FREE_MODE && !isOwner && !entitled(sub)) {
       window.wdmSubscriptionPanelAccess = false;
       const adult = await isAdultAccount(uid);
       if (!sameUser(uid) || !location.hash.startsWith('#painel')) return;

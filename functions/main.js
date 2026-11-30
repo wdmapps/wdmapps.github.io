@@ -35,7 +35,9 @@ function requireUser(request) {
   return request.auth.uid;
 }
 
+const FREE_MODE = true;
 async function expireTrialForUid(uid, forceIfExpired = false) {
+  if (FREE_MODE) return { expired: false, reason: 'free-mode' };
   const subscriptionRef = db.collection('subscriptions').doc(uid);
   const storeRef = db.collection('stores').doc(uid);
   const now = Date.now();

@@ -120,7 +120,9 @@ async function findUidByCustomer(customerId) {
   return query.empty ? null : query.docs[0].id;
 }
 
+const FREE_MODE = true;
 async function syncStoreBillingState(uid, entitled) {
+  if (FREE_MODE) entitled = true;
   const storeRef = db.collection('stores').doc(uid);
   const storeSnap = await storeRef.get();
   if (!storeSnap.exists) return;
@@ -202,6 +204,7 @@ async function syncStripeSubscription(subscription, fallbackUid = null) {
 exports.createStripeCheckoutSession = onCall(
   { secrets: [STRIPE_SECRET_KEY] },
   async (request) => {
+    if (FREE_MODE) throw new HttpsError('failed-precondition', 'O WDM Shopping está gratuito no momento.');
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Entre na sua conta antes de assinar.');
     }

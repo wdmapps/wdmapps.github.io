@@ -7,11 +7,7 @@ service firebase.storage {
     }
 
     function hasActiveSubscription(storeId) {
-      return request.auth != null
-        && request.auth.uid == storeId
-        && (isWdmOwner()
-          || (firestore.exists(/databases/(default)/documents/subscriptions/$(storeId))
-            && subscriptionAllowsAccess(storeId)));
+      return request.auth != null && request.auth.uid == storeId;
     }
 
     function subscriptionAllowsAccess(storeId) {

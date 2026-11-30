@@ -15,10 +15,7 @@ service cloud.firestore {
     }
 
     function hasActiveSubscription(uid) {
-      return isWdmOwner()
-        || (signedIn()
-          && exists(/databases/$(database)/documents/subscriptions/$(uid))
-          && subscriptionAllowsAccess(uid));
+      return isOwner(uid);
     }
 
     function subscriptionAllowsAccess(uid) {
