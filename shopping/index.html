@@ -67,6 +67,46 @@
     @media(max-width:900px){.top{gap:8px}#themeToggle{margin-left:0}#installShopping{margin-left:auto}}
     @media(min-width:901px) and (max-width:1190px){.top .nav{display:none}#installShopping{margin-left:auto}}
     @media(max-width:360px){#installShopping{font-size:.8rem;padding:8px}.top{padding-inline:10px}}
+    .top, :root:not([data-theme="dark"]) .top{background:linear-gradient(110deg,#073679,#0756b5);color:white;border-color:#06428e}
+    .top .brand small,.top .nav,.top .nav a:hover,:root:not([data-theme="dark"]) .top .nav,:root:not([data-theme="dark"]) .top .nav a:hover{color:#fff}
+    .top .logo{background:#fff;color:#0756b5!important;box-shadow:none}
+    .top .brand small{font-size:.9rem;color:#ffba55}
+    #installShopping{background:#ff8800;color:#172c4d}
+    .marketHome{padding-top:20px}
+    .marketSearch{margin:0 0 15px;box-shadow:0 3px 12px #12345612}
+    .marketBanner{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;position:relative;border-radius:20px;padding:clamp(20px,4vw,48px);background:linear-gradient(145deg,#0846a1,#0872d1);color:#fff;isolation:isolate}
+    .marketBanner:after{content:"";position:absolute;right:-8%;bottom:-75%;width:65%;height:130%;border-radius:50%;background:#ff8900;z-index:-1;transform:rotate(-15deg)}
+    .marketBanner h1{font-size:clamp(1.65rem,4vw,3.8rem);line-height:1.06;margin:9px 0;letter-spacing:-.04em}
+    .marketBanner p{margin:10px 0 16px;color:#fff}
+    .marketKicker{font-size:.7rem;font-weight:900;letter-spacing:.05em;color:#ffe2b0}
+    .marketCta{display:inline-block;background:#fff;color:#0846a1;border-radius:10px;padding:10px 14px;font-weight:800}
+    .marketArt{font-size:clamp(3rem,11vw,9rem);position:relative;line-height:1;flex:none;filter:drop-shadow(0 8px 8px #04295344)}
+    .marketArt span{position:absolute;right:-8%;top:-15%;font-size:.36em}
+    .marketCategories{padding:15px 0 0;scroll-margin-top:85px}
+    .marketCategories h2{font-size:1.15rem;margin:0 0 9px}
+    .categoryList{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 8px}
+    .categoryChip{white-space:nowrap;flex:none;border:1px solid var(--line);border-radius:999px;background:var(--s);color:var(--text);padding:10px 15px;cursor:pointer;font-weight:700}
+    .categoryChip[aria-pressed="true"]{background:#0756b5;color:#fff;border-color:#0756b5}
+    #home-lojas,#home-anuncios,#home-servicos{padding:22px 0;scroll-margin-top:85px}
+    #home-lojas h2,#home-anuncios h2,#home-servicos h2{font-size:clamp(1.3rem,2.5vw,2rem);margin:4px 0 14px}
+    #storeGrid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(225px,30%);grid-template-columns:none;overflow-x:auto;padding:3px 3px 12px;scroll-snap-type:x proximity}
+    #storeGrid .card{scroll-snap-align:start;border-radius:14px}
+    #storeGrid .cover{height:100px}
+    #storeGrid .body p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+    #adGrid,#serviceAdGrid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+    .homeAds .product{display:flex;flex-direction:column;border-radius:14px;min-width:0}
+    .homeAds .product h3{overflow-wrap:anywhere;font-size:1rem}
+    .homeAds .product .wa{margin-top:auto}
+    .homeAds .productPriceLine{margin:8px 0 12px}
+    :root:not([data-theme="dark"]) .homeAds .price{color:#b83216;font-size:1.25rem}
+    .mobile a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;font-weight:700}
+    .mobile a .navIcon{font-size:1.4rem;line-height:1}
+    .mobile #accountMobile{white-space:nowrap}
+    a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ff9800;outline-offset:3px}
+    @media(max-width:1190px){.mobile{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:30;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom));background:var(--s);border-top:1px solid var(--line)}body{padding-bottom:75px}.mobile a{font-size:.76rem;color:var(--text)}}
+    @media(max-width:560px){.marketHome{padding-top:12px}.marketBanner{padding:19px 14px}.marketBanner p{font-size:.85rem}.marketKicker{font-size:.6rem}.marketArt{font-size:3.2rem}.marketSearch input{min-width:0;font-size:.86rem}.marketSearch .btn span{display:none}#storeGrid{grid-auto-columns:minmax(155px,65%)}#adGrid,#serviceAdGrid,.storeProducts{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.homeAds .product,.storeProducts .product{padding:10px}.homeAds .productPhoto,.storeProducts .productPhoto{width:calc(100% + 20px);margin:-10px -10px 10px;height:clamp(110px,36vw,190px)}.homeAds .productDescription{font-size:.8rem;min-height:0;-webkit-line-clamp:3}.homeAds .wa,.storeProducts .wa{font-size:.78rem;padding:9px 4px}.freeTrialBanner{margin:10px auto 0}.freeTrialInner{padding:12px;gap:8px}.freeTrialInner strong{font-size:.95rem}}
+    @media(min-width:1500px){.shell,.panelWrap{width:min(90%,1800px)}.top{padding-inline:5vw}.freeTrialBanner{max-width:1800px}.productGrid{grid-template-columns:repeat(5,minmax(0,1fr))}#adGrid,#serviceAdGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+    @media(min-width:2400px){body{font-size:20px}.shell,.panelWrap{width:min(90%,2800px)}.freeTrialBanner{max-width:2800px}.top{height:94px}#adGrid,#serviceAdGrid{grid-template-columns:repeat(6,minmax(0,1fr))}.productPhoto{height:260px}}
   </style>
 </head>
 <body>
@@ -97,11 +137,12 @@
   </section>
 
   <main id="app"></main>
-  <nav class="mobile">
-    <a href="#home">⌂ Início</a>
-    <a href="#home-lojas">▦ Lojas</a>
-    <a href="#home-servicos">⚒ Serviços</a>
-    <a id="accountMobile" href="#login">⚙ Entrar</a>
+  <nav class="mobile" aria-label="Navegação principal">
+    <a href="#home"><span class="navIcon" aria-hidden="true">⌂</span>Início</a>
+    <a href="#home-lojas"><span class="navIcon" aria-hidden="true">▦</span>Lojas</a>
+    <a id="announceMobile" href="#cadastro"><span class="navIcon" aria-hidden="true">⊕</span>Anunciar</a>
+    <a href="#home-categorias"><span class="navIcon" aria-hidden="true">☷</span>Categorias</a>
+    <a id="accountMobile" href="#login">♙ Perfil</a>
   </nav>
 
   <script>
@@ -145,7 +186,7 @@
       sync();
     })();
   </script>
-  <script type="module" src="shopping-app.js?v=20261130-hero-cover"></script>
+  <script type="module" src="shopping-app.js?v=20261201-market-home"></script>
   <script type="module" src="google-login.js?v=20260817-1"></script>
   <script type="module" src="subscription-gate.js?v=20261130-free"></script>
   <script type="module" src="extra-store-categories.js?v=20260902-1"></script>
