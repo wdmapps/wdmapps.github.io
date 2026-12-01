@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#07101f">
+  <meta name="theme-color" content="#f5f5f5">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("wdm-shopping-theme")==="dark"?"dark":"light"}catch(e){}</script>
   <meta name="description" content="WDM Shopping — lojas, produtos e serviços locais em uma vitrine digital.">
   <title>WDM Shopping</title>
   <link rel="stylesheet" href="shopping.css?v=20261130-logo-layer">
@@ -16,6 +17,37 @@
     .freeTrialInner span{color:#b8cee8;font-size:.9rem;line-height:1.45}
     .freeTrialInner .btn{white-space:nowrap;text-decoration:none}
     @media(max-width:680px){.freeTrialInner{align-items:stretch;flex-direction:column}.freeTrialInner .btn{width:100%;text-align:center}}
+ 
+    :root:not([data-theme="dark"]){color-scheme:light;--bg:#f5f5f5;--s:#fff;--s2:#edf2f8;--line:#d6dfe9;--text:#182538;--muted:#526479;--green:#087b4c;--red:#b4233b}
+    :root[data-theme="dark"]{color-scheme:dark}
+    #themeToggle{margin-left:auto;flex:none;min-width:44px;min-height:44px;display:grid;place-items:center;padding:8px;font-size:1.25rem}
+    @media(min-width:901px){#themeToggle{margin-left:0}.top{gap:14px}.nav{gap:14px}}
+    :root:not([data-theme="dark"]) body{background:var(--bg)}
+    :root:not([data-theme="dark"]) :is(.top,.mobile){background:#fffffff5;border-color:var(--line)}
+    :root:not([data-theme="dark"]) :is(.nav,.mobile a,.nav a:hover,.side a,.side button,.field label,.photoBox>label:first-child,.footerLinks a,.footerLinks a:hover,.providerLocation,.profileLocation){color:var(--text)}
+    :root:not([data-theme="dark"]) :is(.heroCard,.card,.panel,.auth,.providerCard,.adminStoreCard,.product,.service,.side,.providerEmpty,.moderationCard){background:#fff;box-shadow:0 4px 18px #2538580c}
+    :root:not([data-theme="dark"]) :is(.search,.stats div,.prod,.field input,.field textarea,.field select,.accountTypeSwitch,.dualRoleBenefits span,.photoBox,.adminStats div,.adminStoreMeta span,.photoBox input[type="file"],.mini,.btn2){background:#fff;color:var(--text);border-color:var(--line)}
+    :root:not([data-theme="dark"]) .search input{color:var(--text)}
+    :root:not([data-theme="dark"]) :is(.ey,.adStore,.meta a,.price,.adminStats strong,.providerBadge){color:#1757a6}
+    :root:not([data-theme="dark"]) .hero h1 em{background-image:linear-gradient(90deg,#1757a6,#08798a)}
+    :root:not([data-theme="dark"]) :is(.side a:hover,.side button:hover,.side nav a.active){background:#e8f0fc;color:#1757a6}
+    :root:not([data-theme="dark"]) :is(.productPhoto,.prodThumb,.product .productPhotoPlaceholder,.photoPreview img){background:#edf2f7;color:#526479}
+    :root:not([data-theme="dark"]) .avatar{border-color:#fff}
+    :root:not([data-theme="dark"]) :is(.logo,.cover .badge){color:#fff}
+    :root:not([data-theme="dark"]) :is(.wa,.status,.adminApprove){color:#08734b}
+    :root:not([data-theme="dark"]) :is(.err,.danger,.removePhoto,.adminReason){color:#b4233b}
+    :root:not([data-theme="dark"]) :is(.promo,.adminCancel,.lineLimitHint.limit){color:#805500}
+    :root:not([data-theme="dark"]) .adminDelete{background:#fff0f2}
+    :root:not([data-theme="dark"]) :is(.note,.footer,.old){color:var(--muted)}
+    :root:not([data-theme="dark"]) .freeTrialInner{background:#eaf3ff;color:#182538;border-color:#b9d4f8;box-shadow:0 4px 18px #2538580c}
+    :root:not([data-theme="dark"]) .freeTrialInner strong{color:#173c70}
+    :root:not([data-theme="dark"]) .freeTrialInner span{color:#415b7c}
+    :root:not([data-theme="dark"]) :is(.adultTeaser,.adultHero,.adultStoreCard,.adultApprovedProduct){background:#fff8ff;color:#35204a;border-color:#dcc9e9}
+    :root:not([data-theme="dark"]) :is(.adultTeaser p,.adultTeaser small,.adultHero>p,.adultStoreCard p){color:#665174}
+    :root:not([data-theme="dark"]) :is(.adultSafety,.adultBillingNotice,.adultApprovalNotice){background:#f4eafa;color:#584367;border-color:#dcc9e9}
+    :root:not([data-theme="dark"]) :is(.adultSafety strong,.adultBillingNotice strong,.adultApprovalNotice strong,.adultBadge,.adultProductBadge){color:#65318a}
+    :root:not([data-theme="dark"]) .approvalState:not(.approval-approved):not(.approval-rejected):not(.approval-pending){color:#526479}
+    #themeToggle:focus-visible{outline:3px solid #2f7df6;outline-offset:3px}
   </style>
 </head>
 <body>
@@ -31,6 +63,7 @@
       <a id="accountTop" class="btn2" href="#login">Entrar / Cadastrar</a>
       <a href="../">WDM Apps</a>
     </nav>
+    <button id="themeToggle" class="btn2" type="button" aria-label="Ativar tema escuro">🌙</button>
   </header>
 
   <section id="freeTrialBanner" class="freeTrialBanner" aria-label="Acesso gratuito ao WDM Shopping">
@@ -53,6 +86,20 @@
 
   <script>
     (() => {
+      const toggle = document.getElementById('themeToggle');
+      const applyTheme = (dark) => {
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        toggle.textContent = dark ? '☀️' : '🌙';
+        toggle.setAttribute('aria-label', dark ? 'Ativar tema claro' : 'Ativar tema escuro');
+        toggle.title = toggle.getAttribute('aria-label');
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#07101f' : '#f5f5f5';
+      };
+      applyTheme(document.documentElement.dataset.theme === 'dark');
+      toggle.addEventListener('click', () => {
+        const dark = document.documentElement.dataset.theme !== 'dark';
+        applyTheme(dark);
+        try { localStorage.setItem('wdm-shopping-theme', dark ? 'dark' : 'light'); } catch(e) {}
+      });
       const banner = document.getElementById('freeTrialBanner');
       const sync = () => {
         const hash = location.hash || '#home';
