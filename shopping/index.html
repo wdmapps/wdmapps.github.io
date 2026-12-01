@@ -7,6 +7,17 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("wdm-shopping-theme")==="dark"?"dark":"light"}catch(e){}</script>
   <meta name="description" content="WDM Shopping — lojas, produtos e serviços locais em uma vitrine digital.">
   <title>WDM Shopping</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.svg" type="image/svg+xml">
+  <script>
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      window.shoppingInstallPrompt = event;
+    });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(console.warn);
+    });
+  </script>
   <link rel="stylesheet" href="shopping.css?v=20261130-logo-layer">
   <link rel="stylesheet" href="shopping-products.css?v=20260817-10">
   <style>
@@ -51,6 +62,11 @@
     :root:not([data-theme="dark"]) .product{border:1px solid #000}
     .wa{background:#128044;color:#fff;border-color:#128044}
     .wa:hover,.wa:focus-visible{background:#0d6937;color:#fff;border-color:#0d6937}
+    #installShopping{flex:none;white-space:nowrap;min-height:44px;padding:9px 12px}
+    #installShopping[hidden]{display:none}
+    @media(max-width:900px){.top{gap:8px}#themeToggle{margin-left:0}#installShopping{margin-left:auto}}
+    @media(min-width:901px) and (max-width:1190px){.top .nav{display:none}#installShopping{margin-left:auto}}
+    @media(max-width:360px){#installShopping{font-size:.8rem;padding:8px}.top{padding-inline:10px}}
   </style>
 </head>
 <body>
@@ -66,6 +82,7 @@
       <a id="accountTop" class="btn2" href="#login">Entrar / Cadastrar</a>
       <a href="../">WDM Apps</a>
     </nav>
+    <button id="installShopping" class="btn" type="button" aria-label="Instalar WDM Shopping">↓ Instalar<span class="installLabel"> loja</span></button>
     <button id="themeToggle" class="btn2" type="button" aria-label="Ativar tema escuro">🌙</button>
   </header>
 
@@ -89,6 +106,22 @@
 
   <script>
     (() => {
+      const install = document.getElementById('installShopping');
+      const standalone = matchMedia('(display-mode: standalone)');
+      const syncInstall = () => { install.hidden = standalone.matches || navigator.standalone === true; };
+      syncInstall();
+      if (standalone.addEventListener) standalone.addEventListener('change', syncInstall);
+      window.addEventListener('appinstalled', () => { window.shoppingInstallPrompt = null; install.hidden = true; });
+      install.addEventListener('click', async () => {
+        const prompt = window.shoppingInstallPrompt;
+        if (prompt) {
+          window.shoppingInstallPrompt = null;
+          try { await prompt.prompt(); const choice = await prompt.userChoice; if (choice.outcome === 'accepted') install.hidden = true; } catch(e) { syncInstall(); }
+          return;
+        }
+        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        alert(ios ? 'No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.' : 'Abra o menu do navegador e procure Instalar aplicativo, Adicionar à tela inicial ou Instalar esta página como aplicativo. Se a opção não aparecer, tente o Chrome ou Edge atualizado.');
+      });
       const toggle = document.getElementById('themeToggle');
       const applyTheme = (dark) => {
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
