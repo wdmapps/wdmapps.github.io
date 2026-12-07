@@ -1,5 +1,6 @@
 const icon=(bg,body)=>`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="16" fill="url(#g)"/>${body}</svg>`;
 const icons={
+ jornada:icon(['#14b8a6','#12345b'],'<rect x="13" y="16" width="38" height="35" rx="5" fill="#fff"/><path d="M13 26h38M23 12v9M41 12v9" stroke="#12345b" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="38" r="9" fill="#0f766e"/><path d="M32 32v6l4 3" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>'),
  shopping:icon(['#a855f7','#5b21b6'],'<path d="M18 25h28l-2.5 23h-23z" fill="#fff"/><path d="M24 26v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M26 35h12" stroke="#7c3aed" stroke-width="3.5" stroke-linecap="round"/>'),
  digitacao:icon(['#2dd4bf','#0f766e'],'<rect x="13" y="19" width="38" height="27" rx="6" fill="#fff"/><g fill="#0f766e"><rect x="18" y="24" width="5" height="4" rx="1"/><rect x="26" y="24" width="5" height="4" rx="1"/><rect x="34" y="24" width="5" height="4" rx="1"/><rect x="42" y="24" width="4" height="4" rx="1"/><rect x="18" y="31" width="5" height="4" rx="1"/><rect x="26" y="31" width="5" height="4" rx="1"/><rect x="34" y="31" width="5" height="4" rx="1"/><rect x="42" y="31" width="4" height="4" rx="1"/><rect x="22" y="38" width="22" height="4" rx="2"/></g>'),
  leitor:icon(['#fbbf24','#b45309'],'<path d="M16 18c7-2 12 0 16 4v28c-4-4-9-6-16-4zM48 18c-7-2-12 0-16 4v28c4-4 9-6 16-4z" fill="#fff"/><path d="M32 22v28" stroke="#f59e0b" stroke-width="2"/>'),
@@ -16,6 +17,7 @@ const icons={
  contato:icon(['#475569','#111827'],'<path d="M15 19h34v25H31l-10 7v-7h-6z" fill="#fff"/><circle cx="24" cy="32" r="2.4" fill="#334155"/><circle cx="32" cy="32" r="2.4" fill="#334155"/><circle cx="40" cy="32" r="2.4" fill="#334155"/>')
 };
 const apps={
+ jornada:{title:'Nova Jornada | WDM Apps',label:'Nova Jornada',url:'https://wdmapps.com.br/jornada/',icon:'jornada',mode:'iframe',description:'Calculadora de adequação de jornada de trabalho e horários semanais.'},
  shopping:{title:'WDM Shopping',label:'Shopping',url:'https://wdmapps.com.br/shopping/',icon:'shopping',mode:'iframe'},
  digitacao:{title:'WDM Digitação',label:'Digitação',url:'https://wdmapps.com.br/digitacao/',icon:'digitacao',mode:'iframe'},
  leitor:{title:'WDM Leitor',label:'Leitor',url:'https://wdmapps.com.br/leitor/',icon:'leitor',mode:'iframe'},
