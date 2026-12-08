@@ -42,6 +42,12 @@ const SLIMTV_DEFAULTS = [
   ["SlimTV Portugal", "http://slimpt.site"],
 ] as const;
 
+const SOLUCOES_DEFAULTS = [
+  ["Soluções Digital XCIPTV", "http://solucoesdigital.sbs"],
+  ["Soluções Digital Smarters", "http://solucoesdigital.cloud"],
+  ["Soluções Digital NOVA", "http://ebook.solucoesdigital.cloud"],
+] as const;
+
 // Mantém o pool padrão completo e acrescenta DNS extras do ambiente, se houver.
 // Assim uma variável antiga REXTV_DNS contendo apenas rexmax.sbs não esconde
 // os novos servidores configurados no site.
@@ -63,16 +69,20 @@ const SLIMTV_EXTRA = (Deno.env.get("SLIMTV_DNS") || "")
   .filter(Boolean);
 const SLIMTV_DNS = [...new Set([...SLIMTV_DEFAULTS.map(([, dns]) => dns), ...SLIMTV_EXTRA])];
 
-// PlayNow ocupa os primeiros índices; RexTV, Alien e SlimTV vêm em seguida.
+const SOLUCOES_DNS = [...new Set(SOLUCOES_DEFAULTS.map(([, dns]) => normalizeDns(dns)))];
+
+// PlayNow ocupa os primeiros índices; demais provedores mantêm seus índices.
 const REX_OFFSET = PLAYNOW_DNS.length;
 const ALIEN_OFFSET = REX_OFFSET + REXTV_DNS.length;
 const SLIMTV_OFFSET = ALIEN_OFFSET + ALIEN_DNS.length;
-const DNS_LIST = [...PLAYNOW_DNS, ...REXTV_DNS, ...ALIEN_DNS, ...SLIMTV_DNS];
+const SOLUCOES_OFFSET = SLIMTV_OFFSET + SLIMTV_DNS.length;
+const DNS_LIST = [...PLAYNOW_DNS, ...REXTV_DNS, ...ALIEN_DNS, ...SLIMTV_DNS, ...SOLUCOES_DNS];
 const PROVIDERS = [
   { id: "playnow", label: "PlayNow", servers: PLAYNOW_DNS.map((_, id) => id) },
   { id: "rextv", label: "RexTV", servers: REXTV_DNS.map((_, index) => REX_OFFSET + index) },
   { id: "alien", label: "Alien", servers: ALIEN_DNS.map((_, index) => ALIEN_OFFSET + index) },
   { id: "slimtv", label: "SlimTV", servers: SLIMTV_DNS.map((_, index) => SLIMTV_OFFSET + index) },
+  { id: "solucoesdigital", label: "Soluções Digital", servers: SOLUCOES_DNS.map((_, index) => SOLUCOES_OFFSET + index) },
 ];
 
 const DNS_LABELS = (Deno.env.get("DNS_LABELS") || "").split(",").map((s) => s.trim());
@@ -80,6 +90,7 @@ const BUILTIN_LABELS = new Map<string, string>([
   ...REXTV_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
   ...ALIEN_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
   ...SLIMTV_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
+  ...SOLUCOES_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
 ]);
 
 const CORS = {
