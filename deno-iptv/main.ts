@@ -76,10 +76,15 @@ const REX_OFFSET = PLAYNOW_DNS.length;
 const ALIEN_OFFSET = REX_OFFSET + REXTV_DNS.length;
 const SLIMTV_OFFSET = ALIEN_OFFSET + ALIEN_DNS.length;
 const SOLUCOES_OFFSET = SLIMTV_OFFSET + SLIMTV_DNS.length;
+const REX_DRACCO_DNS = "http://dracco.fun";
 const DNS_LIST = [...PLAYNOW_DNS, ...REXTV_DNS, ...ALIEN_DNS, ...SLIMTV_DNS, ...SOLUCOES_DNS];
+// Acrescenta ao final para preservar os índices e sessões dos provedores existentes.
+const existingDracco = REXTV_DNS.indexOf(REX_DRACCO_DNS);
+const REX_DRACCO_INDEX = existingDracco >= 0 ? REX_OFFSET + existingDracco : DNS_LIST.length;
+if (existingDracco < 0) DNS_LIST.push(REX_DRACCO_DNS);
 const PROVIDERS = [
   { id: "playnow", label: "PlayNow", servers: PLAYNOW_DNS.map((_, id) => id) },
-  { id: "rextv", label: "RexTV", servers: REXTV_DNS.map((_, index) => REX_OFFSET + index) },
+  { id: "rextv", label: "RexTV", servers: [...new Set([...REXTV_DNS.map((_, index) => REX_OFFSET + index), REX_DRACCO_INDEX])] },
   { id: "alien", label: "Alien", servers: ALIEN_DNS.map((_, index) => ALIEN_OFFSET + index) },
   { id: "slimtv", label: "SlimTV", servers: SLIMTV_DNS.map((_, index) => SLIMTV_OFFSET + index) },
   { id: "solucoesdigital", label: "Soluções Digital", servers: SOLUCOES_DNS.map((_, index) => SOLUCOES_OFFSET + index) },
@@ -88,6 +93,7 @@ const PROVIDERS = [
 const DNS_LABELS = (Deno.env.get("DNS_LABELS") || "").split(",").map((s) => s.trim());
 const BUILTIN_LABELS = new Map<string, string>([
   ...REXTV_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
+  [REX_DRACCO_DNS, "Rex Dracco"],
   ...ALIEN_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
   ...SLIMTV_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
   ...SOLUCOES_DEFAULTS.map(([label, dns]) => [dns, label] as [string, string]),
