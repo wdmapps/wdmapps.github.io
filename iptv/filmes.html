@@ -80,7 +80,6 @@
     <script src="config.js?v=3"></script>
     <script src="api.js?v=5"></script>
     <script>
-const palavrasSenha = ["adulto", "+18", "privado", "xxx", "porn"];
         let filmes = [], categorias = [], catAtiva = "0";
 
         const catalogoAtivo = () => (catAtiva && catAtiva !== "0") ? "categoria" : "todos";
@@ -113,7 +112,6 @@ const palavrasSenha = ["adulto", "+18", "privado", "xxx", "porn"];
             head.onclick = () => selectCat("0", null);
             catsDiv.appendChild(head);
             categorias.forEach(c => {
-                if (palavrasSenha.some(p => c.category_name.toLowerCase().includes(p))) return;
                 const el = document.createElement('div');
                 el.className = "cat-head" + (catAtiva === String(c.category_id) ? " ativo" : "");
                 el.dataset.id = c.category_id;
