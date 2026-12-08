@@ -98,8 +98,4 @@ function serieUrl(serieId, epId, ext) {
     return mUrl(`${getServer()}/movie/${encodeURIComponent(user)}/${encodeURIComponent(pass)}/${epId}.${ext || "mp4"}`);
 }
 
-// Canais/filmes/séries podem ter dezenas de milhares de itens. O arquivo
-// complementar troca o corte fixo por renderização progressiva ao rolar.
-if (/\/(canais|filmes|series)\.html$/i.test(location.pathname)) {
-    document.write('<script src="catalog-full.js?v=1"><\/script>');
-}
+// O catálogo progressivo é carregado explicitamente nas três páginas de catálogo.
