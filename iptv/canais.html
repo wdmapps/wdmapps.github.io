@@ -91,7 +91,6 @@
     <script src="api.js?v=5"></script>
     <script>
         let todosCanais = [], categorias = []; catAtiva = null;
-        const palavrasSenha = ["adulto", "+18", "privado", "xxx", "porn"];
 
         async function init() {
             const { user, pass } = getCred();
@@ -118,16 +117,12 @@
             head.onclick = () => selectCat("todos", head);
             catsDiv.appendChild(head);
             categorias.forEach(c => {
-                if (palavrasSenha.some(p => c.category_name.toLowerCase().includes(p))) return;
                 const el = document.createElement('div');
                 el.className = "cat-head";
                 el.dataset.id = c.category_id;
                 const qtd = todosCanais.filter(ch => String(ch.category_id) === String(c.category_id)).length;
                 el.innerHTML = `<span>${c.category_name}</span><span class="num">${qtd}</span>`;
                 el.onclick = () => {
-                    if (palavrasSenha.some(p => c.category_name.toLowerCase().includes(p))) {
-                        if (prompt("Senha:") !== "0000") return alert("Senha errada!");
-                    }
                     selectCat(String(c.category_id), el);
                 };
                 catsDiv.appendChild(el);
