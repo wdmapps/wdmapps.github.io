@@ -78,87 +78,78 @@
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=fav-1"></script>
+    <script src="api.js?v=catalog-2"></script>
     <script>
         let series = [], categorias = [], catAtiva = "0";
 
+
+        let catalogRequest = 0;
+        let catalogReady = false;
+        let catalogStatus = null;
+        function catalogMessage(message) {
+            if (!catalogStatus) {
+                catalogStatus = document.createElement("p");
+                catalogStatus.setAttribute("role","status");
+                catalogStatus.style.cssText = "padding:8px;color:#94a3b8;font-size:13px;";
+                document.getElementById("cats").before(catalogStatus);
+            }
+            catalogStatus.textContent = message;
+        }
         async function init() {
-            const { user, pass } = getCred();
-            if (precisaLogin()) { alert("Sessão expirada."); window.location.href = "index.html"; return; }
-            setCarregando(true);
+            const {user,pass} = getCred();
+            if (precisaLogin()) { alert("Sessão expirada."); location.href="index.html"; return; }
+            const request = ++catalogRequest;
+            catalogReady=false;
+            catAtiva="0";
+            document.getElementById("search").value="";
+            catalogMessage("Carregando catálogo...");
             try {
-                await carregarCategorias(user, pass);
-                await mostrarSeries(user, pass, false);
-            } catch (e) { console.error(e); document.getElementById('grid').innerHTML = "<p style='color:#94a3b8'>Erro ao carregar séries.</p>"; }
-            setCarregando(false);
+                const result=await loadCompleteCatalog(user,pass,"get_series_categories","get_series","series_id",(n,done,total)=>{
+                    if(request===catalogRequest) catalogMessage("Recebidos "+n.toLocaleString("pt-BR")+" itens"+(total?" · verificando categorias "+done+"/"+total:""));
+                });
+                if(request!==catalogRequest) return;
+                series=result.items;
+                categorias=result.categories;
+                catalogReady=true;
+                renderizarMenuPadrao();
+                buscar();
+                catalogMessage(series.length.toLocaleString("pt-BR")+" itens · "+categorias.length.toLocaleString("pt-BR")+" categorias"+(result.warnings.length?" · resposta parcial; falha em "+result.warnings.length+" consulta(s). Tente recarregar.":""));
+            } catch(e) {
+                if(request!==catalogRequest) return;
+                catalogMessage("Erro ao carregar séries. Tente recarregar.");
+                console.error("Falha ao carregar catálogo",e.name);
+            }
         }
-
-        function setCarregando(on) {
-            if (!on) return;
-            const g = document.getElementById('grid');
-            if (!g.querySelector('.serie')) g.innerHTML = "<p style='color:#94a3b8'>Carregando séries...</p>";
-        }
-
-        async function carregarCategorias(user, pass) {
-            const r1 = await apiFetch("mcp", { username: user, password: pass, action: "get_series_categories", limit: 2000 });
-            categorias = Object.values(await r1.json());
-            const catsDiv = document.getElementById('cats');
-            catsDiv.innerHTML = '';
-            const head = document.createElement('div');
-            head.className = "cat-head" + (catAtiva === "0" ? " ativo" : "");
-            head.innerHTML = `<span>Todos</span><span class="num">—</span>`;
-            head.onclick = () => selectCat("0", null);
-            catsDiv.appendChild(head);
-            categorias.forEach(c => {
-                const el = document.createElement('div');
-                el.className = "cat-head" + (catAtiva === String(c.category_id) ? " ativo" : "");
-                el.dataset.id = c.category_id;
-                const qtd = c.count != null && c.count > 0 ? c.count : '';
-                el.innerHTML = `<span>${c.category_name}</span>${qtd ? `<span class="num">${qtd}</span>` : ''}`;
-                el.onclick = () => selectCat(String(c.category_id), el);
+        function recarregar(){init();}
+        function renderizarMenuPadrao() {
+            const catsDiv=document.getElementById("cats");
+            catsDiv.replaceChildren();
+            function add(id,title,count) {
+                const el=document.createElement("div");
+                el.className="cat-head"+(catAtiva===id?" ativo":"");
+                el.dataset.id=id;
+                const name=document.createElement("span"),num=document.createElement("span");
+                name.textContent=title;num.className="num";num.textContent=count.toLocaleString("pt-BR");
+                el.append(name,num);
+                el.onclick=()=>selectCat(id,el);
                 catsDiv.appendChild(el);
-            });
+            }
+            add("0","Todos",series.length);
+            for (const c of categorias) add(String(c.category_id),c.category_name || "Categoria "+c.category_id,c.count||0);
         }
-
-        let debounce = null;
-        function selectCat(id, el) {
-            catAtiva = id;
-            document.querySelectorAll('.cat-head').forEach(h => h.classList.remove('ativo'));
-            (el || document.querySelector('.cat-head[data-id="' + id + '"]'))?.classList.add('ativo');
-            const { user, pass } = getCred();
-            if (precisaLogin()) return;
-            clearTimeout(debounce);
-            debounce = setTimeout(() => mostrarSeries(user, pass, true), 30);
-        }
-
-        async function mostrarSeries(user, pass, soLista) {
-            setCarregando(soLista !== false);
-            try {
-                let lista;
-                if (catAtiva && catAtiva !== "0") {
-                    const r = await apiFetch("mcp", { username: user, password: pass, action: "get_series", category_id: catAtiva });
-                    lista = await r.json();
-                } else {
-                    const r = await apiFetch("mcp", { username: user, password: pass, action: "get_series" });
-                    lista = await r.json();
-                }
-                series = lista;
-                renderizar(series);
-            } catch (e) { console.error(e); }
-            setCarregando(false);
-        }
-
-        function recarregar() {
-            const { user, pass } = getCred();
-            if (precisaLogin()) return;
-            init();
+        function selectCat(id,el) {
+            catAtiva=id;
+            document.getElementById("search").value="";
+            document.querySelectorAll(".cat-head").forEach(h=>h.classList.remove("ativo"));
+            el?.classList.add("ativo");
+            renderizar(id==="0"?series:series.filter(item=>String(item.category_id??"")===id));
         }
 
         function renderizar(lista) {
             const grid = document.getElementById('grid');
             grid.innerHTML = '';
             if (!lista.length) { grid.innerHTML = "<p style='color:#94a3b8'>Nenhuma série encontrada.</p>"; return; }
-            lista.slice(0, 200).forEach(s => {
+            lista.forEach(s => {
                 const card = document.createElement('div');
                 card.className = 'serie';
                 card.innerHTML = `
@@ -179,6 +170,6 @@
 
         init();
     </script>
-    <script src="catalog-full.js?v=fav-1"></script>
+    <script src="catalog-full.js?v=catalog-2"></script>
 </body>
 </html>

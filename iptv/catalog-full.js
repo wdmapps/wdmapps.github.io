@@ -250,7 +250,15 @@
                 .trim();
         }
 
+        const more = document.createElement('button');
+        more.type = 'button'; more.textContent = 'Carregar mais'; more.className = 'refresh-btn';
+        more.style.cssText = 'display:block;margin:8px auto 16px;width:auto;padding:10px 20px;';
+        more.hidden = true; more.style.display = 'none';
+        scroller.appendChild(more);
+        more.onclick = () => appendNext(generation);
         function updateProgress() {
+            more.hidden = shown >= current.length;
+            more.style.display = more.hidden ? 'none' : 'block';
             if (!current.length) {
                 progress.textContent = '';
                 return;
@@ -314,17 +322,17 @@
         if (page === 'canais.html') {
             window.buscar = function buscarCatalogoCompleto() {
                 const q = normalizeSearch(document.getElementById('search').value);
-                window.renderizar(todosCanais.filter(ch => normalizeSearch(ch.name).includes(q)));
+                window.renderizar(todosCanais.filter(ch => normalizeSearch(ch.name).includes(q) && (q || String(catAtiva) === 'todos' || String(ch.category_id??'') === String(catAtiva))));
             };
         } else if (page === 'filmes.html') {
             window.buscar = function buscarCatalogoCompleto() {
                 const q = normalizeSearch(document.getElementById('search').value);
-                window.renderizar(filmes.filter(f => normalizeSearch(f.name).includes(q)));
+                window.renderizar(filmes.filter(f => normalizeSearch(f.name).includes(q) && (q || String(catAtiva) === '0' || String(f.category_id??'') === String(catAtiva))));
             };
         } else {
             window.buscar = function buscarCatalogoCompleto() {
                 const q = normalizeSearch(document.getElementById('search').value);
-                window.renderizar(series.filter(s => normalizeSearch(s.name).includes(q)));
+                window.renderizar(series.filter(s => normalizeSearch(s.name).includes(q) && (q || String(catAtiva) === '0' || String(s.category_id??'') === String(catAtiva))));
             };
         }
 
@@ -333,11 +341,6 @@
             if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 700) appendNext(generation);
         }, { passive: true });
 
-        // Se o catálogo respondeu muito rápido e a função antiga chegou a renderizar
-        // antes do DOMContentLoaded, refaz a busca vazia usando a versão sem corte.
-        setTimeout(() => {
-            if (!favoritesMode && !document.getElementById('search')?.value) window.buscar?.();
-        }, 0);
         if (new URLSearchParams(location.search).get('favoritos') === '1') favoriteButton.click();
     }, { once: true });
 })();

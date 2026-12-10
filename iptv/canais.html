@@ -88,51 +88,71 @@
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=fav-1"></script>
+    <script src="api.js?v=catalog-2"></script>
     <script>
-        let todosCanais = [], categorias = []; catAtiva = null;
+        let todosCanais = [], categorias = [], catAtiva = 'todos';
 
+
+        let catalogRequest = 0;
+        let catalogReady = false;
+        let catalogStatus = null;
+        function catalogMessage(message) {
+            if (!catalogStatus) {
+                catalogStatus = document.createElement("p");
+                catalogStatus.setAttribute("role","status");
+                catalogStatus.style.cssText = "padding:8px;color:#94a3b8;font-size:13px;";
+                document.getElementById("cats").before(catalogStatus);
+            }
+            catalogStatus.textContent = message;
+        }
         async function init() {
-            const { user, pass } = getCred();
-            if (precisaLogin()) { alert("Sessão expirada."); window.location.href = "index.html"; return; }
+            const {user,pass} = getCred();
+            if (precisaLogin()) { alert("Sessão expirada."); location.href="index.html"; return; }
+            const request = ++catalogRequest;
+            catalogReady=false;
+            catAtiva="todos";
+            document.getElementById("search").value="";
+            catalogMessage("Carregando catálogo...");
             try {
-                const resCat = await apiFetch("mcp", { username: user, password: pass, action: "get_live_categories", limit: 2000 });
-                const resChan = await apiFetch("mcp", { username: user, password: pass, action: "get_live_streams" });
-                categorias = Object.values(await resCat.json());
-                todosCanais = await resChan.json();
+                const result=await loadCompleteCatalog(user,pass,"get_live_categories","get_live_streams","stream_id",(n,done,total)=>{
+                    if(request===catalogRequest) catalogMessage("Recebidos "+n.toLocaleString("pt-BR")+" itens"+(total?" · verificando categorias "+done+"/"+total:""));
+                });
+                if(request!==catalogRequest) return;
+                todosCanais=result.items;
+                categorias=result.categories;
+                catalogReady=true;
                 renderizarMenuPadrao();
-                renderizar(todosCanais);
-            } catch (e) { console.error("Erro init:", e); }
+                buscar();
+                catalogMessage(todosCanais.length.toLocaleString("pt-BR")+" itens · "+categorias.length.toLocaleString("pt-BR")+" categorias"+(result.warnings.length?" · resposta parcial; falha em "+result.warnings.length+" consulta(s). Tente recarregar.":""));
+            } catch(e) {
+                if(request!==catalogRequest) return;
+                catalogMessage("Erro ao carregar canais. Tente recarregar.");
+                console.error("Falha ao carregar catálogo",e.name);
+            }
         }
-
-        function recarregar() { init(); }
-
+        function recarregar(){init();}
         function renderizarMenuPadrao() {
-            const catsDiv = document.getElementById('cats');
-            catsDiv.innerHTML = '';
-            const head = document.createElement('div');
-            head.className = "cat-head ativo";
-            head.dataset.id = "todos";
-            head.innerHTML = `<span>Todos</span><span class="num">${todosCanais.length}</span>`;
-            head.onclick = () => selectCat("todos", head);
-            catsDiv.appendChild(head);
-            categorias.forEach(c => {
-                const el = document.createElement('div');
-                el.className = "cat-head";
-                el.dataset.id = c.category_id;
-                const qtd = todosCanais.filter(ch => String(ch.category_id) === String(c.category_id)).length;
-                el.innerHTML = `<span>${c.category_name}</span><span class="num">${qtd}</span>`;
-                el.onclick = () => {
-                    selectCat(String(c.category_id), el);
-                };
+            const catsDiv=document.getElementById("cats");
+            catsDiv.replaceChildren();
+            function add(id,title,count) {
+                const el=document.createElement("div");
+                el.className="cat-head"+(catAtiva===id?" ativo":"");
+                el.dataset.id=id;
+                const name=document.createElement("span"),num=document.createElement("span");
+                name.textContent=title;num.className="num";num.textContent=count.toLocaleString("pt-BR");
+                el.append(name,num);
+                el.onclick=()=>selectCat(id,el);
                 catsDiv.appendChild(el);
-            });
+            }
+            add("todos","Todos",todosCanais.length);
+            for (const c of categorias) add(String(c.category_id),c.category_name || "Categoria "+c.category_id,c.count||0);
         }
-
-        function selectCat(id, el) {
-            document.querySelectorAll('.cat-head').forEach(h => h.classList.remove('ativo'));
-            (el || document.querySelector('.cat-head[data-id="' + id + '"]'))?.classList.add('ativo');
-            renderizar(id === "todos" ? todosCanais : todosCanais.filter(ch => String(ch.category_id) === String(id)));
+        function selectCat(id,el) {
+            catAtiva=id;
+            document.getElementById("search").value="";
+            document.querySelectorAll(".cat-head").forEach(h=>h.classList.remove("ativo"));
+            el?.classList.add("ativo");
+            renderizar(id==="todos"?todosCanais:todosCanais.filter(item=>String(item.category_id??"")===id));
         }
 
         function renderizar(lista) {
@@ -180,11 +200,11 @@
 
         function buscar() {
             const q = document.getElementById('search').value.toLowerCase();
-            renderizar(todosCanais.filter(ch => ch.name.toLowerCase().includes(q)).slice(0, 300));
+            renderizar(todosCanais.filter(ch => ch.name.toLowerCase().includes(q)));
         }
 
         init();
     </script>
-    <script src="catalog-full.js?v=fav-1"></script>
+    <script src="catalog-full.js?v=catalog-2"></script>
 </body>
 </html>
