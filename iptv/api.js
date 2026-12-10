@@ -130,7 +130,7 @@ async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idFie
     if (itemResult.status === "fulfilled") for (const item of itemResult.value) add(item);
     const missing = [...cats.values()].filter(c => {
         const cid=String(c.category_id), found=counts.get(cid)||0;
-        return cid && (itemResult.status === "rejected" || (found===0 && Number(c.count)!==0) || Number(c.count)>found || (found===0 && c.count==null));
+        return cid && (itemResult.status === "rejected" || found===0 || Number(c.count)>found);
     });
     let next=0, completed=0;
     onProgress(items.size,completed,missing.length);
