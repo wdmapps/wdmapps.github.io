@@ -23,6 +23,8 @@
         <div class="archive-actions">
           <button type="button" class="utility-button add" data-archive-action="consult" data-id="${idAttribute}">Consultar aulas</button>
           <button type="button" class="utility-button add" data-archive-action="students" data-id="${idAttribute}">Alunos</button>
+          <button type="button" class="utility-button add" data-archive-action="grades" data-id="${idAttribute}">Notas</button>
+          <button type="button" class="utility-button add" data-archive-action="schedule" data-id="${idAttribute}">Cronograma</button>
           <button type="button" class="utility-button add" data-archive-action="restore" data-id="${idAttribute}">Restaurar</button>
         </div>
       </article>`;
@@ -52,12 +54,16 @@
     if (!current?.archivedAt) return;
     if (button.dataset.archiveAction === "consult") {
       switchView("historico");
-      historyClassSelect.value = id;
+      setClassOptions(historyClassSelect, id, true);
       renderHistory();
     } else if (button.dataset.archiveAction === "students") {
       switchView("alunos");
-      rosterClassSelect.value = id;
+      setClassOptions(rosterClassSelect, id, true);
       renderRoster();
+    } else if (button.dataset.archiveAction === "grades") {
+      window.openArchivedGrades?.(id);
+    } else if (button.dataset.archiveAction === "schedule") {
+      window.openArchivedSchedule?.(id);
     } else if (button.dataset.archiveAction === "restore") {
       if (!confirm(`Restaurar a turma “${current.name}” para as turmas ativas?`)) return;
       delete current.archivedAt;
@@ -80,15 +86,15 @@
       showToast("Turma arquivada: restaure antes de alterar os registros.");
     }
   }, true);
-  const originalPopulateGrades = typeof populateGradeClassSelect === "function" ? populateGradeClassSelect : null;
-  if (originalPopulateGrades) {
-    populateGradeClassSelect = function (...args) {
-      originalPopulateGrades(...args);
-      document.querySelectorAll("#grade-class-select option").forEach(opt => {
-        if (classes[opt.value]?.archivedAt) opt.textContent = "📦 " + classes[opt.value].name;
-      });
-    };
-  }
+  // Reaplica os filtros imediatamente quando uma turma muda de estado.
+  const refreshSelectors = refreshClassSelectors;
+  refreshClassSelectors = function (...args) {
+    refreshSelectors(...args);
+    populateGradeClassSelect(selectedClass);
+    renderGradesForm();
+    renderGradeHistory();
+    setClassOptions(el("schedule-class-select"), selectedClass);
+  };
   classSelect.addEventListener("change", updateArchiveButton);
   window.addEventListener("abtec-cloud-updated", () => {
     // Atualização remota substitui o snapshot local. Recarregar é mais seguro
