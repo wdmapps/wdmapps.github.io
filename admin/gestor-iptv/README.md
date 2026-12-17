@@ -2,7 +2,7 @@
 
 Rota: `/admin/gestor-iptv/`, acessível pelo cartão no painel `/admin/dashboard.html`.
 
-O menu superior traz Início, Clientes, Financeiro, Histórico, Renovar, Tutoriais e Ajustes. Em telas estreitas, as abas podem ser roladas horizontalmente.
+O menu inferior fixo traz Início, Clientes, Financeiro, Histórico, Renovar, Tutoriais e Ajustes, também no celular.
 
 Usa a autenticação Firebase já existente em `../auth.js`. Os dados são gravados no campo `gestorState` do documento Firestore `wdmAdmin/iptv`, preservando o campo `clients` usado pela tela antiga `/admin/iptv/`.
 
