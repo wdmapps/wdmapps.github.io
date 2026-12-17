@@ -18,6 +18,7 @@ test("usa a conta admin e importa clientes IPTV antigos sem sobrescrevê-los", a
     firebase: {
       auth: () => ({ currentUser: { uid: "admin-1" } }),
       firestore: Object.assign(() => ({
+        runTransaction: fn => fn({get: ref => ref.get(), set: (ref,val,opts) => ref.set(val,opts)}),
         collection(name) {
           assert.equal(name, "wdmAdmin");
           return {
@@ -33,6 +34,7 @@ test("usa a conta admin e importa clientes IPTV antigos sem sobrescrevê-los", a
       }), { FieldValue: { serverTimestamp: () => "timestamp" } })
     }
   };
+  context.TextEncoder=TextEncoder;
   vm.runInNewContext(source, context);
   const storage = context.window.WDM_GESTOR_STORAGE;
   assert.equal((await storage.authenticate()).id, "admin-1");
@@ -44,7 +46,7 @@ test("usa a conta admin e importa clientes IPTV antigos sem sobrescrevê-los", a
   assert.equal(writes.length, 1);
   assert.equal(writes[0].value.clients, undefined);
   assert.equal(writes[0].value.gestorState.clients[0].name, "Maria");
-  assert.equal(writes[0].options.merge, true);
+  assert.ok(writes[0].options.mergeFields.includes("gestorState"));
 });
 
 test("nega acesso a usuário que não é administrador", async () => {
@@ -57,6 +59,7 @@ test("nega acesso a usuário que não é administrador", async () => {
     logout: () => {},
     firebase: { firestore: () => { throw Error("Não deve ler Firestore"); } }
   };
+  context.TextEncoder=TextEncoder;
   vm.runInNewContext(source, context);
   await assert.rejects(context.window.WDM_GESTOR_STORAGE.load(), /administrativa/);
   await assert.rejects(context.window.WDM_GESTOR_STORAGE.save({}), /administrativa/);

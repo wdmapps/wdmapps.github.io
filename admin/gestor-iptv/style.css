@@ -44,3 +44,44 @@ body.dark .button.whatsapp{background:#1fb65e;color:#fff}
 body.dark .client-row.due-late{background:#482434;border-color:#9e4257}
 body.dark .client-row.due-today,body.dark .client-row.due-soon{background:#4f3d18;border-color:#a98229}
 body.dark .client-row.due-upcoming,body.dark .client-row.due-paid{background:#1b4534;border-color:#367e5c}
+
+/* Gestor: ações e indicadores, mantendo a navegação original. */
+fieldset{margin:16px 0 0;border:1px solid var(--line);border-radius:12px;min-width:0;padding:14px}
+fieldset:disabled{opacity:.65}
+fieldset[hidden]{display:none}
+.stock{margin-top:7px!important;font-weight:600}
+.projections>div{background:var(--soft);border-radius:12px;padding:14px}
+.projections span,.margin-row span{font-size:12px;color:var(--muted)}
+.projections strong,.margin-row strong{display:block;margin-top:5px;font-size:16px;color:var(--blue)}
+.margin-row{display:grid;grid-template-columns:1.1fr repeat(3,1fr);gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.client-row>div:first-child,.list-row>div:first-child,.grid>*,.form-grid>*,.margin-row>*{min-width:0;overflow-wrap:anywhere}
+.client-row .row-actions{max-width:58%}
+.client-row.due-suspended{border-left:5px solid #8793a9}
+.pill.suspended{background:#e5e9f1;color:#394861}
+.reversed{color:#c3274a!important;font-weight:600}
+.dark .reversed{color:#ffa9b8!important}
+.saving{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:#13244caa;color:white;font-weight:700}
+.receipt img{object-fit:contain;background:#06090e;border-radius:8px}
+.receipt p,.toast{overflow-wrap:anywhere}
+.toast{max-width:min(420px,90vw)}
+button:focus-visible,a:focus-visible{outline:3px solid #5893ff;outline-offset:2px}
+@media(max-width:680px){
+.client-row .row-actions{max-width:100%}
+.margin-row{grid-template-columns:1fr 1fr}
+.form-actions{flex-wrap:wrap}
+.projections>div:last-child{grid-column:span 2}
+.projections strong,.margin-row strong{font-size:14px}
+.chart-col{min-width:0;font-size:10px}
+.brand,.brand-mark{min-width:0}
+}
+@media(max-width:390px){
+.form-grid{grid-template-columns:1fr}
+.form-grid .span-2{grid-column:span 1}
+.brand strong{font-size:11px}
+.top-actions .icon-button,.top-actions .avatar{width:30px;height:30px}
+}
+@media print{
+body:has(.receipt)>:not(#modal-root),.receipt .form-actions{display:none!important}
+body:has(.receipt),#modal-root .receipt,#modal-root .overlay:has(.receipt){background:white!important;color:#111!important;position:static;box-shadow:none;display:block;max-height:none;overflow:visible;padding:0}
+#modal-root .receipt{border:1px solid #bbb;padding:24px;margin:14mm auto}
+}
