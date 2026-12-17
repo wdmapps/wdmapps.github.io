@@ -44,10 +44,22 @@ function chart() {
     <div class="grid grid-3 finance-summary"><div><small class="muted">ENTRADAS NO ANO</small><h2>${money(totalIn)}</h2></div><div><small class="muted">SAÍDAS NO ANO</small><h2>${money(totalOut)}</h2></div><div><small class="muted">LUCRO NO ANO</small><h2>${money(totalIn-totalOut)}</h2></div></div>
     <div class="chart" role="img" aria-label="Gráfico de entradas e saídas mensais">${["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"].map((m,i)=>`<div class="chart-col"><div class="bars"><i class="bar" style="height:${Math.max(2,entries[i]/max*135)}px"></i><i class="bar out" style="height:${Math.max(2,exits[i]/max*135)}px"></i></div>${m}</div>`).join("")}</div><div class="legend"><b>●</b> Entradas &nbsp; <b class="orange">●</b> Saídas</div></section>`;
 }
+function greetingFor(hour) {
+  if (hour < 5 || hour >= 18) return "🌙 Boa noite";
+  return hour < 12 ? "☀️ Bom dia" : "🌤️ Boa tarde";
+}
+
+function refreshGreeting() {
+  const label = $(".greeting [data-greeting]");
+  if (!label) return;
+  const greeting = greetingFor(new Date().getHours());
+  if (label.textContent !== greeting) label.textContent = greeting;
+}
+
 function home() {
   const current = data.clients, now = new Date(), m=now.getMonth()+1,y=now.getFullYear();
   const received=monthPayments(y,m).reduce((s,p)=>s+Number(p.amount),0), pending=current.filter(c=>["late","today"].includes(statusOf(c))).reduce((s,c)=>s+Number(c.amount),0);
-  return `${notice()}<p class="greeting">☀️ Bom dia, <strong>${esc(data.profile)}</strong></p>
+  return `${notice()}<p class="greeting"><span data-greeting>${greetingFor(now.getHours())}</span>, <strong>${esc(data.profile)}</strong></p>
   <section class="card profile-card"><div class="profile-head"><button class="avatar" data-action="profile">${esc(data.profile[0]?.toUpperCase()||"M")}</button><div><strong>${esc(data.profile)}</strong><p class="small muted">Seu painel de clientes</p></div></div>
   <div class="profile-row"><span>Servidores cadastrados</span><strong>${data.servers.length}</strong></div><div class="profile-row"><span>Clientes ativos</span><strong>${current.length}</strong></div></section>
   ${heading("Início",`<button class="button secondary compact" data-action="toggle-values">${valuesHidden?"Mostrar":"Ocultar"} valores</button>`)}
@@ -263,4 +275,6 @@ $("#theme-toggle").addEventListener("click",()=>{data.theme=data.theme==="dark"?
 $("#profile-button").addEventListener("click",profileModal);
 $("#logout-button").addEventListener("click",async()=>{await saveQueue;if(cloudStorage)return cloudStorage.logout();await fetch("/api/logout",{method:"POST"});user=null;data=initial();authScreen();});
 window.addEventListener("hashchange",()=>{window.scrollTo(0,0);render();});
+setInterval(refreshGreeting, 30000);
+document.addEventListener("visibilitychange", refreshGreeting);
 boot();
