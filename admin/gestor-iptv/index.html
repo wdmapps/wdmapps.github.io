@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edf3fa">
+  <title>Gestor IPTV WDM | Gestão de clientes</title>
+  <script>document.documentElement.style.visibility="hidden"</script>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/inicio" aria-label="Ir para o início"><span class="brand-mark">↗</span><span><strong>Gestor IPTV WDM</strong><small>gestão de clientes</small></span></a>
+    <div class="top-actions">
+      <a class="admin-back" href="/admin/dashboard.html">← Admin</a>
+      <button id="theme-toggle" class="icon-button" type="button" title="Alternar tema" aria-label="Alternar tema">☼</button>
+      <button id="profile-button" class="avatar" type="button" title="Editar perfil" aria-label="Editar perfil">M</button>
+      <button id="logout-button" class="icon-button" type="button" title="Sair" aria-label="Sair">⇥</button>
+    </div>
+  </header>
+  <main id="app" class="container"></main>
+  <nav class="bottom-nav" aria-label="Menu principal">
+    <a href="#/inicio" data-route="inicio"><span>⌂</span>Início</a>
+    <a href="#/clientes" data-route="clientes"><span>♧</span>Clientes</a>
+    <a href="#/financeiro" data-route="financeiro"><span>▥</span>Financeiro</a>
+    <a href="#/historico" data-route="historico"><span>▤</span>Histórico</a>
+    <a href="#/ajustes" data-route="ajustes"><span>☷</span>Ajustes</a>
+  </nav>
+  <div id="modal-root"></div>
+  <script src="../auth.js" defer></script>
+  <script src="./cloud.js" defer></script>
+  <script src="./pix.js" defer></script>
+  <script src="./script.js" defer></script>
+</body>
+</html>
