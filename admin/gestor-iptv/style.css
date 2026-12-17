@@ -19,3 +19,13 @@ body.dark{--surface:#1e2940;--muted:#a8b4cb;--line:#36445d;--soft:#27344c;--blue
 .auth-mode{display:grid;place-items:center;padding:20px;min-height:100vh}.auth-mode .topbar,.auth-mode .bottom-nav{display:none}.auth-mode .container{width:100%;padding:0}.auth-card{max-width:420px;margin:auto;padding:32px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 25px 60px #1c315039}.auth-brand{justify-content:center;margin-bottom:28px}.auth-brand .brand-mark{width:48px;height:48px}.auth-card h1,.auth-card>p{text-align:center}.auth-card h1{margin:0 0 7px}.auth-card form{display:grid;gap:16px;margin-top:27px}.auth-card form .button{width:100%}.auth-error{min-height:16px;color:#c82748;margin:0;text-align:center;font-size:12px}.auth-switch{margin:22px 0 0}.link-button{border:0;background:none;color:var(--blue);font-weight:700;padding:0}.modal textarea#pix-code{word-break:break-all;height:130px}
 .admin-back{color:var(--blue);font-size:12px;font-weight:700;padding:9px 10px;border:1px solid var(--line);border-radius:10px}
 @media(max-width:500px){.admin-back{font-size:0;padding:8px}.admin-back::after{content:"←";font-size:18px}}
+body{padding-bottom:40px}
+.primary-nav{position:sticky;top:63px;z-index:19;display:flex;align-items:stretch;gap:4px;padding:0 max(16px,calc((100% - 1200px)/2));min-height:58px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.primary-nav a{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 17px;border-bottom:3px solid transparent;white-space:nowrap;color:var(--muted);font-size:13px;font-weight:600}
+.primary-nav a span{font-size:21px;line-height:1}
+.primary-nav a:hover,.primary-nav a.active{color:var(--blue);background:var(--soft)}
+.primary-nav a.active{border-bottom-color:var(--blue)}
+.floating{bottom:24px}
+.grid .card h2{font-size:16px}
+.grid .card .button{display:inline-block;margin-top:8px}
+@media(max-width:680px){.primary-nav{gap:0;min-height:54px;padding:0 5px}.primary-nav a{font-size:12px;padding:0 12px}.primary-nav a span{font-size:19px}}

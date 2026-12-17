@@ -77,6 +77,20 @@ function history() {
   const months=[...new Set(data.payments.map(p=>p.date?.slice(0,7)).filter(Boolean))].sort().reverse();
   return `${notice()}${heading("Histórico de pagamentos")}<div class="grid filters history"><input type="search" id="history-query" placeholder="Buscar cliente" value="${esc(filters.historyQuery)}"><select id="history-server" aria-label="Servidor">${serverOptions(filters.historyServer)}</select><select id="history-month" aria-label="Mês"><option value="">Mês</option>${months.map(m=>`<option value="${m}" ${filters.historyMonth===m?"selected":""}>${m.slice(5)}/${m.slice(0,4)}</option>`).join("")}</select></div><p class="result-count">${found.length} pagamento${found.length!==1?"s":""} · total ${money(found.reduce((s,p)=>s+Number(p.amount),0))}</p>${found.length?found.map(p=>`<div class="card list-row"><div><strong>${esc(clientName(p.clientId))}</strong><p>${dateBR(p.date)} · ${esc(serverName(p.serverId))}</p></div><strong>${money(p.amount)}</strong></div>`).join(""):empty("Nenhum pagamento encontrado.")}`;
 }
+function renewals() {
+  const list=[...data.clients].sort((a,b)=>a.due.localeCompare(b.due));
+  return `${notice()}${heading("Renovar")}<p class="muted">Acompanhe os vencimentos dos clientes e avance a próxima cobrança após confirmar o pagamento.</p>
+  <div class="grid grid-4">${stats(list)}</div>
+  <h2 class="section-title">Próximas renovações</h2>${list.length?list.map(c=>`<article class="card list-row"><div><strong>${esc(c.name)}</strong><p>${esc(serverName(c.serverId))} · ${esc(planName(c.planId))} · Vencimento: ${dateBR(c.due)} · ${money(c.amount)}</p><div class="row-meta"><span class="pill ${statusOf(c)}">${statusText[statusOf(c)]}</span></div></div><div class="row-actions">${c.paid?`<button class="button compact" data-action="renew" data-id="${esc(c.id)}">Renovar vencimento</button>`:`<button class="button compact" data-action="pay" data-id="${esc(c.id)}">Marcar pago</button>`}<button class="button secondary compact" data-action="pix" data-id="${esc(c.id)}">Gerar Pix</button></div></article>`).join(""):empty('Nenhum cliente cadastrado. Use a aba "Clientes" para começar.')}`;
+}
+function tutorials() {
+  return `${notice()}${heading("Tutoriais")}<div class="grid grid-2">
+  <section class="card"><h2>1. Cadastrar clientes</h2><p class="muted">Na aba Clientes, clique em “Novo cliente”. Informe servidor, plano, valor e data do próximo vencimento.</p><a class="button secondary" href="#/clientes">Abrir Clientes →</a></section>
+  <section class="card"><h2>2. Criar planos e servidores</h2><p class="muted">Abra Ajustes para adicionar servidores e planos com o valor e a duração em meses.</p><a class="button secondary" href="#/ajustes">Abrir Ajustes →</a></section>
+  <section class="card"><h2>3. Cobrar com Pix</h2><p class="muted">Cadastre sua chave em Ajustes → Pix. Depois, na ficha do cliente, clique em “Gerar Pix” para copiar o código.</p><p class="small muted">Confira o recebimento no banco antes de marcar como pago.</p></section>
+  <section class="card"><h2>4. Renovar e acompanhar</h2><p class="muted">Registre o pagamento do cliente e use Renovar para avançar a data de vencimento. O Histórico mostra os pagamentos registrados.</p><a class="button secondary" href="#/renovar">Abrir Renovações →</a></section>
+  </div>`;
+}
 function settings() {
   let content="";
   if(settingsTab==="Servidores") content=`<h2>Servidores</h2>${data.servers.map(s=>`<div class="card list-row"><div><strong>${esc(s.name)}</strong><p>${data.clients.filter(c=>c.serverId===s.id).length} clientes · ${data.plans.filter(p=>p.serverId===s.id).length} planos · ${esc(s.type)}</p></div><div class="row-actions"><button class="button secondary compact" data-action="edit-server" data-id="${s.id}">Editar</button><button class="button danger compact" data-action="delete-server" data-id="${s.id}">Excluir</button></div></div>`).join("")}<button class="button" data-action="new-server">+ Adicionar servidor</button>`;
@@ -88,8 +102,12 @@ function settings() {
 function render() {
   if(!user)return;
   const route=location.hash.slice(2)||"inicio";
-  $("#app").innerHTML=({inicio:home,clientes:clients,financeiro:finance,historico:history,ajustes:settings}[route]||home)();
-  document.querySelectorAll(".bottom-nav a").forEach(a=>a.classList.toggle("active",a.dataset.route===route));
+  $("#app").innerHTML=({inicio:home,clientes:clients,financeiro:finance,historico:history,renovar:renewals,tutoriais:tutorials,ajustes:settings}[route]||home)();
+  document.querySelectorAll(".primary-nav a").forEach(a=>{
+    const active=a.dataset.route===route;
+    a.classList.toggle("active",active);
+    if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+  });
   document.body.classList.toggle("dark",data.theme==="dark");
   $("#profile-button").textContent=data.profile[0]?.toUpperCase()||"M";
 }
