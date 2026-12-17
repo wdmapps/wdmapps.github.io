@@ -146,6 +146,7 @@
 
   function saveScheduleForClass(classId, startDate, recessStart = "", returnDate = "") {
     if (!classes[classId] || !startDate) return false;
+    if (classes[classId].archivedAt) return false;
     if (!validRecessRange(recessStart, returnDate)) {
       showToast("Informe início e retorno do recesso, ou deixe os dois em branco.");
       return false;
@@ -239,10 +240,7 @@
     const current = preferredClassId && classes[preferredClassId]
       ? preferredClassId
       : (select.value && classes[select.value] ? select.value : selectedClass);
-    select.innerHTML = Object.entries(classes)
-      .map(([id, item]) => `<option value="${id}">${escapeHTML(item.name)}</option>`)
-      .join("");
-    if (current) select.value = current;
+    setClassOptions(select, current, Boolean(classes[current]?.archivedAt && (preferredClassId === current || select.value === current)));
   }
 
   function currentScheduleClassId() {
@@ -260,6 +258,10 @@
     const holidayBox = document.getElementById("schedule-holidays");
     const progress = document.getElementById("schedule-progress");
     if (!current || !content) return;
+    const archived = Boolean(current.archivedAt);
+    for (const control of [startInput, recessInput, returnInput, document.getElementById("generate-schedule")]) {
+      if (control) control.disabled = archived;
+    }
 
     if (startInput) startInput.value = current.startDate || "";
     if (recessInput) recessInput.value = current.recessStart || "";
@@ -272,12 +274,14 @@
       return;
     }
 
+    let preview = null;
     if (!Array.isArray(current.schedule) || current.schedule.length !== TOTAL_LESSONS) {
-      saveScheduleForClass(classId, current.startDate, current.recessStart || "", current.returnDate || "");
+      if (archived) preview = generateSchedule(current.startDate, current.recessStart || "", current.returnDate || "");
+      else saveScheduleForClass(classId, current.startDate, current.recessStart || "", current.returnDate || "");
     }
 
-    const schedule = classes[classId].schedule || [];
-    const skipped = classes[classId].skippedDates || (classes[classId].skippedHolidays || []).map(item => ({
+    const schedule = preview?.schedule || classes[classId].schedule || [];
+    const skipped = preview?.skipped || classes[classId].skippedDates || (classes[classId].skippedHolidays || []).map(item => ({
       date: item.date,
       reason: item.reason || item.holiday,
       type: "holiday"
@@ -311,7 +315,7 @@
     </table></div>`;
   }
 
-  function openScheduleView() {
+  function openScheduleView(archiveId) {
     document.querySelectorAll(".view").forEach(item => item.classList.toggle("active", item.id === "cronograma-view"));
     document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
     document.getElementById("grades-nav")?.classList.remove("active");
@@ -319,7 +323,7 @@
     document.getElementById("view-eyebrow").textContent = "PLANEJAMENTO";
     document.getElementById("view-title").textContent = "Cronograma de aulas";
     document.getElementById("view-description").textContent = "Acompanhe as 33 aulas previstas, os feriados e o recesso da turma.";
-    populateScheduleClasses(selectedClass);
+    populateScheduleClasses(typeof archiveId === "string" && classes[archiveId]?.archivedAt ? archiveId : selectedClass);
     renderSchedule();
     document.querySelector(".sidebar")?.classList.remove("open");
   }
@@ -342,6 +346,7 @@
     }, 0);
   }, true);
 
+  window.openArchivedSchedule = id => openScheduleView(id);
   document.getElementById("schedule-nav")?.addEventListener("click", openScheduleView);
   document.querySelectorAll(".nav-item").forEach(item => item.addEventListener("click", () => document.getElementById("schedule-nav")?.classList.remove("active")));
   document.getElementById("grades-nav")?.addEventListener("click", () => document.getElementById("schedule-nav")?.classList.remove("active"));
