@@ -60,10 +60,7 @@ function populateGradeClassSelect(preferredClassId) {
     ? preferredClassId
     : (gradeClassSelect.value && classes[gradeClassSelect.value] ? gradeClassSelect.value : selectedClass);
 
-  gradeClassSelect.innerHTML = Object.entries(classes)
-    .map(([id, item]) => `<option value="${id}">${escapeHTML(item.name)}</option>`)
-    .join("");
-  gradeClassSelect.value = classId;
+  setClassOptions(gradeClassSelect, classId, Boolean(classes[classId]?.archivedAt && (preferredClassId === classId || gradeClassSelect.value === classId)));
 }
 
 function studentAverage(classId, studentName, module = gradeModuleSelect.value) {
@@ -305,20 +302,21 @@ renderDashboard = function renderDashboardWithGrades() {
   decorateDashboardGrades();
 };
 
-function openGradesView() {
+function openGradesView(archiveId) {
   document.querySelectorAll(".view").forEach(item => item.classList.toggle("active", item.id === "notas-view"));
   document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
   gradeNav.classList.add("active");
   document.getElementById("view-eyebrow").textContent = "AVALIAÇÕES";
   document.getElementById("view-title").textContent = "Notas dos alunos";
   document.getElementById("view-description").textContent = "Registre avaliações por módulo e acompanhe a média de cada aluno.";
-  populateGradeClassSelect(selectedClass);
+  populateGradeClassSelect(typeof archiveId === "string" && classes[archiveId]?.archivedAt ? archiveId : selectedClass);
   editingAssessmentId = null;
   renderGradesForm();
   renderGradeHistory();
   document.querySelector(".sidebar").classList.remove("open");
 }
 
+window.openArchivedGrades = id => openGradesView(id);
 gradeNav.addEventListener("click", openGradesView);
 document.querySelectorAll(".nav-item").forEach(item => item.addEventListener("click", () => gradeNav.classList.remove("active")));
 gradeClassSelect.addEventListener("change", () => {
