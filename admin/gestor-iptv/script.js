@@ -23,19 +23,14 @@ const save = () => {
 const serverName = id => data.servers.find(s=>s.id===id)?.name || "Sem servidor";
 const planName = id => data.plans.find(p=>p.id===id)?.name || "Sem plano";
 const clientName = id => data.clients.find(c=>c.id===id)?.name || "Cliente removido";
-const statusOf = client => {
-  if(client.paid) return "paid";
-  if(client.due < today()) return "late";
-  if(client.due === today()) return "today";
-  return "upcoming";
-};
-const statusText = {paid:"🟢 Pago",late:"🔴 Atrasado",today:"🟡 Vence hoje",upcoming:"🔵 A vencer"};
+const statusOf = client => WDMDueStatus.of(client,today());
+const statusText = {paid:"🟢 Pago",late:"🔴 Atrasado",today:"🟡 Vence hoje",soon:"🟡 Vence em até 3 dias",upcoming:"🟢 Em dia"};
 const serverOptions = (selected="", all="Servidor") => `<option value="">${all}</option>${data.servers.map(s=>`<option value="${esc(s.id)}" ${selected===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}`;
 const planOptions = (selected="", all="Plano") => `<option value="">${all}</option>${data.plans.map(p=>`<option value="${esc(p.id)}" ${selected===p.id?"selected":""}>${esc(p.name)} · ${esc(serverName(p.serverId))}</option>`).join("")}`;
 const notice = () => `<div class="notice"><span>Bem-vindo ao seu painel de gestão de clientes</span><button class="button compact" data-action="profile">Editar perfil</button></div>`;
 const heading = (text,action="") => `<div class="page-heading"><h1>${text}</h1>${action}</div>`;
 const empty = text => `<div class="empty">${text}</div>`;
-const stats = clients => ["today","late","upcoming","paid"].map((s,i)=>`<div class="card stat" style="--accent:${["#f2b400","#ed325c","#397bff","#26bb76"][i]}"><strong>${clients.filter(c=>statusOf(c)===s).length}</strong><span>${statusText[s]}</span></div>`).join("");
+const stats = clients => ["today","late","upcoming","paid"].map((s,i)=>`<div class="card stat" style="--accent:${["#f2b400","#ed325c","#397bff","#26bb76"][i]}"><strong>${clients.filter(c=>statusOf(c)===s||(s==="upcoming"&&statusOf(c)==="soon")).length}</strong><span>${s==="upcoming"?"🔵 A vencer":statusText[s]}</span></div>`).join("");
 const monthPayments = (year,month) => data.payments.filter(p=>p.date?.startsWith(`${year}-${String(month).padStart(2,"0")}`));
 const yearStats = year => {
   const entries = Array.from({length:12},(_,m)=>monthPayments(year,m+1).reduce((sum,p)=>sum+Number(p.amount),0));
@@ -58,13 +53,13 @@ function home() {
   ${heading("Início",`<button class="button secondary compact" data-action="toggle-values">${valuesHidden?"Mostrar":"Ocultar"} valores</button>`)}
   <div class="grid grid-4">${stats(current)}</div><div class="grid grid-2"><div class="card amount"><strong>${money(received)}</strong><span>Recebido no mês (${monthPayments(y,m).length} pagamentos)</span></div><div class="card amount"><strong>${money(pending)}</strong><span>Valor pendente (atrasados + vencem hoje)</span></div></div>
   ${chart()}<div class="grid grid-3">${[["Total de clientes",current.length],...data.servers.slice(0,2).map(s=>[`Clientes no ${s.name}`,current.filter(c=>c.serverId===s.id).length])].map(([label,n])=>`<div class="card amount"><strong>${n}</strong><span>${esc(label)}</span></div>`).join("")}</div>
-  <section class="card"><h2 class="section-title">Para cobrar agora</h2>${current.filter(c=>["late","today"].includes(statusOf(c))).length?current.filter(c=>["late","today"].includes(statusOf(c))).map(c=>`<div class="list-row"><div><strong>${esc(c.name)}</strong><p>Vence em ${dateBR(c.due)} · ${money(c.amount)}</p></div><button class="button compact" data-action="pay" data-id="${c.id}">Marcar pago</button></div>`).join("<hr>"):"<p class='muted'>Ninguém para cobrar hoje. 🎉</p>"}</section>`;
+  <section class="card"><h2 class="section-title">Para cobrar agora</h2>${current.filter(c=>["late","today","soon"].includes(statusOf(c))).length?current.filter(c=>["late","today","soon"].includes(statusOf(c))).map(c=>`<div class="list-row"><div><strong>${esc(c.name)}</strong><p>Vence em ${dateBR(c.due)} · ${money(c.amount)}</p></div><button class="button compact" data-action="pay" data-id="${c.id}">Marcar pago</button></div>`).join("<hr>"):"<p class='muted'>Ninguém para cobrar nos próximos 3 dias. 🎉</p>"}</section>`;
 }
 function clients() {
-  const found = WDMClientOrder.sort(data.clients.filter(c=>(!filters.query||`${c.name} ${c.phone}`.toLowerCase().includes(filters.query.toLowerCase()))&&(!filters.server||c.serverId===filters.server)&&(!filters.plan||c.planId===filters.plan)&&(!filters.status||statusOf(c)===filters.status)),statusOf);
+  const found = WDMClientOrder.sort(data.clients.filter(c=>(!filters.query||`${c.name} ${c.phone} ${WDMPhone.format(c.phone)}`.toLowerCase().includes(filters.query.toLowerCase()))&&(!filters.server||c.serverId===filters.server)&&(!filters.plan||c.planId===filters.plan)&&(!filters.status||statusOf(c)===filters.status)),statusOf);
   return `${notice()}${heading("Clientes")}<div class="grid filters"><input id="filter-query" type="search" placeholder="Buscar por nome ou WhatsApp" aria-label="Buscar por nome ou WhatsApp" value="${esc(filters.query)}"><select id="filter-server" aria-label="Servidor">${serverOptions(filters.server)}</select><select id="filter-plan" aria-label="Plano">${planOptions(filters.plan)}</select><select id="filter-status" aria-label="Status"><option value="">Status</option>${Object.entries(statusText).map(([k,v])=>`<option value="${k}" ${filters.status===k?"selected":""}>${v}</option>`).join("")}</select></div>
   <p class="result-count">${found.length} cliente${found.length!==1?"s":""} · Atrasados primeiro, pagos por último</p>
-  <div id="client-results">${found.length?found.map(c=>`<article class="card client-row"><div><strong>${esc(c.name)}</strong><p>${esc(c.phone||"Sem WhatsApp")} · ${esc(serverName(c.serverId))} · ${esc(planName(c.planId))}</p><div class="row-meta"><span class="pill ${statusOf(c)}">${statusText[statusOf(c)]}</span><span class="small muted">Vencimento: ${dateBR(c.due)} · ${money(c.amount)}</span></div></div><div class="row-actions">${!c.paid?`<button class="button compact" data-action="pay" data-id="${c.id}">Marcar pago</button>`:`<button class="button secondary compact" data-action="renew" data-id="${c.id}">Renovar</button>`}<button class="button secondary compact" data-action="pix" data-id="${c.id}">Gerar Pix</button>${c.phone?`<button class="button secondary compact" data-action="whatsapp" data-id="${c.id}">WhatsApp</button>`:""}<button class="button secondary compact" data-action="edit-client" data-id="${c.id}">Editar</button><button class="button danger compact" data-action="delete-client" data-id="${c.id}">Excluir</button></div></article>`).join(""):empty('Você ainda não tem clientes com esses filtros. Toque em "Novo cliente" para começar.')}</div><button class="button floating" data-action="new-client">+ Novo cliente</button>`;
+  <div id="client-results">${found.length?found.map(c=>`<article class="card client-row due-${statusOf(c)}"><div><strong>${esc(c.name)}</strong><p>${esc(WDMPhone.format(c.phone)||"Sem WhatsApp")} · ${esc(serverName(c.serverId))} · ${esc(planName(c.planId))}</p><div class="row-meta"><span class="pill ${statusOf(c)}">${statusText[statusOf(c)]}</span><span class="small muted">Vencimento: ${dateBR(c.due)} · ${money(c.amount)}</span></div></div><div class="row-actions">${!c.paid?`<button class="button compact" data-action="pay" data-id="${c.id}">Marcar pago</button>`:`<button class="button secondary compact" data-action="renew" data-id="${c.id}">Renovar</button>`}<button class="button secondary compact" data-action="pix" data-id="${c.id}">Gerar Pix</button>${c.phone?`<button class="button whatsapp compact" data-action="whatsapp" data-id="${c.id}">WhatsApp</button>`:""}<button class="button secondary compact" data-action="edit-client" data-id="${c.id}">Editar</button><button class="button danger compact" data-action="delete-client" data-id="${c.id}">Excluir</button></div></article>`).join(""):empty('Você ainda não tem clientes com esses filtros. Toque em "Novo cliente" para começar.')}</div><button class="button floating" data-action="new-client">+ Novo cliente</button>`;
 }
 function finance() {
   const year=new Date().getFullYear();
@@ -83,14 +78,6 @@ function renewals() {
   <div class="grid grid-4">${stats(list)}</div>
   <h2 class="section-title">Próximas renovações</h2>${list.length?list.map(c=>`<article class="card list-row"><div><strong>${esc(c.name)}</strong><p>${esc(serverName(c.serverId))} · ${esc(planName(c.planId))} · Vencimento: ${dateBR(c.due)} · ${money(c.amount)}</p><div class="row-meta"><span class="pill ${statusOf(c)}">${statusText[statusOf(c)]}</span></div></div><div class="row-actions">${c.paid?`<button class="button compact" data-action="renew" data-id="${esc(c.id)}">Renovar vencimento</button>`:`<button class="button compact" data-action="pay" data-id="${esc(c.id)}">Marcar pago</button>`}<button class="button secondary compact" data-action="pix" data-id="${esc(c.id)}">Gerar Pix</button></div></article>`).join(""):empty('Nenhum cliente cadastrado. Use a aba "Clientes" para começar.')}`;
 }
-function tutorials() {
-  return `${notice()}${heading("Tutoriais")}<div class="grid grid-2">
-  <section class="card"><h2>1. Cadastrar clientes</h2><p class="muted">Na aba Clientes, clique em “Novo cliente”. Informe servidor, plano, valor e data do próximo vencimento.</p><a class="button secondary" href="#/clientes">Abrir Clientes →</a></section>
-  <section class="card"><h2>2. Criar planos e servidores</h2><p class="muted">Abra Ajustes para adicionar servidores e planos com o valor e a duração em meses.</p><a class="button secondary" href="#/ajustes">Abrir Ajustes →</a></section>
-  <section class="card"><h2>3. Cobrar com Pix</h2><p class="muted">Cadastre sua chave em Ajustes → Pix. Depois, na ficha do cliente, clique em “Gerar Pix” para copiar o código.</p><p class="small muted">Confira o recebimento no banco antes de marcar como pago.</p></section>
-  <section class="card"><h2>4. Renovar e acompanhar</h2><p class="muted">Registre o pagamento do cliente e use Renovar para avançar a data de vencimento. O Histórico mostra os pagamentos registrados.</p><a class="button secondary" href="#/renovar">Abrir Renovações →</a></section>
-  </div>`;
-}
 function settings() {
   let content="";
   if(settingsTab==="Servidores") content=`<h2>Servidores</h2>${data.servers.map(s=>`<div class="card list-row"><div><strong>${esc(s.name)}</strong><p>${data.clients.filter(c=>c.serverId===s.id).length} clientes · ${data.plans.filter(p=>p.serverId===s.id).length} planos · ${esc(s.type)}</p></div><div class="row-actions"><button class="button secondary compact" data-action="edit-server" data-id="${s.id}">Editar</button><button class="button danger compact" data-action="delete-server" data-id="${s.id}">Excluir</button></div></div>`).join("")}<button class="button" data-action="new-server">+ Adicionar servidor</button>`;
@@ -102,7 +89,7 @@ function settings() {
 function render() {
   if(!user)return;
   const route=location.hash.slice(2)||"inicio";
-  $("#app").innerHTML=({inicio:home,clientes:clients,financeiro:finance,historico:history,renovar:renewals,tutoriais:tutorials,ajustes:settings}[route]||home)();
+  $("#app").innerHTML=({inicio:home,clientes:clients,financeiro:finance,historico:history,renovar:renewals,ajustes:settings}[route]||home)();
   document.querySelectorAll(".primary-nav a").forEach(a=>{
     const active=a.dataset.route===route;
     a.classList.toggle("active",active);
@@ -118,7 +105,7 @@ function showModal(title,body,submit,idValue="") {
 const field=(label,name,value="",type="text",extra="")=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 function clientModal(client) {
   const c=client||{}, selectedServer=c.serverId||data.servers[0]?.id||"";
-  showModal(client?"Editar cliente":"Novo cliente",`<div class="form-grid">${field("Nome","name",c.name,"text","required")}${field("WhatsApp","phone",c.phone,"tel")}
+  showModal(client?"Editar cliente":"Novo cliente",`<div class="form-grid">${field("Nome","name",c.name,"text","required")}${field("WhatsApp","phone",WDMPhone.format(c.phone),"tel",'inputmode="numeric" placeholder="(11) 9 9999-9999" maxlength="16"')}
     <label>Servidor<select name="serverId" required>${data.servers.map(s=>`<option value="${s.id}" ${selectedServer===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
     <label>Plano<select name="planId" id="modal-plan"><option value="">Escolha o plano</option>${data.plans.filter(p=>p.serverId===selectedServer).map(p=>`<option value="${p.id}" ${c.planId===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
     ${field("Valor (R$)","amount",c.amount??"","number",'min="0" step="0.01" required')}${field("Próximo vencimento","due",c.due||today(),"date","required")}
@@ -240,7 +227,9 @@ document.addEventListener("submit",e=>{
     const record={...old,...values,id:old?.id||id()};
     if("name" in record)record.name=record.name.trim();
     if(type==="client"){
-      record.paid=!!form.elements.paid.checked;record.amount=Number(record.amount);record.phone=record.phone?.trim()||"";
+      const phone=WDMPhone.digits(record.phone);
+      if(phone&&phone.length!==10&&phone.length!==11){form.elements.phone.setCustomValidity("Informe o DDD e o telefone completo.");form.elements.phone.reportValidity();return;}
+      record.paid=!!form.elements.paid.checked;record.amount=Number(record.amount);record.phone=phone;
       if(record.paid&&!old?.paid)data.payments.push({id:id(),clientId:record.id,serverId:record.serverId,amount:record.amount,date:today()});
     }
     if(type==="plan"){record.amount=Number(record.amount);record.months=Number(record.months);}
@@ -250,6 +239,11 @@ document.addEventListener("submit",e=>{
   save();$("#modal-root").innerHTML="";render();toast("Salvo com sucesso.");
 });
 document.addEventListener("input",e=>{
+  if(e.target.name==="phone"&&e.target.closest("#modal-form")){
+    e.target.setCustomValidity("");
+    e.target.value=WDMPhone.format(e.target.value);
+    return;
+  }
   const field={ "filter-query":"query","history-query":"historyQuery"}[e.target.id];
   if(field){filters[field]=e.target.value;const selection=e.target.selectionStart;render();const newInput=document.getElementById(e.target.id);newInput.focus();newInput.setSelectionRange(selection,selection);}
 });

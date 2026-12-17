@@ -4,7 +4,7 @@
   root.WDMClientOrder=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
-  const priority={late:0,today:1,upcoming:2,paid:3};
+  const priority={late:0,today:1,soon:2,upcoming:3,paid:4};
   function sort(clients,statusOf){
     return [...clients].sort((a,b)=>{
       const group=(priority[statusOf(a)]??4)-(priority[statusOf(b)]??4);

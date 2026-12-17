@@ -2,7 +2,8 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {sort}=require("./client-order.js");
 
-const status=client=>client.paid?"paid":client.due<"2026-12-17"?"late":client.due==="2026-12-17"?"today":"upcoming";
+const {of:statusFor}=require("./due-status.js");
+const status=client=>statusFor(client,"2026-12-17");
 
 test("atrasados vêm primeiro por data, seguidos de hoje, futuros e pagos",()=>{
   const clients=[

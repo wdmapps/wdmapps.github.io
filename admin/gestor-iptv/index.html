@@ -4,15 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#edf3fa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Gestor WDM">
   <title>Gestor IPTV WDM | Gestão de clientes</title>
   <script>document.documentElement.style.visibility="hidden"</script>
-  <link rel="stylesheet" href="./style.css?v=barra-inferior">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-180.png">
+  <link rel="icon" type="image/png" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./style.css?v=pwa-logo-1">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/inicio" aria-label="Ir para o início"><span class="brand-mark">↗</span><span><strong>Gestor IPTV WDM</strong><small>gestão de clientes</small></span></a>
+    <a class="brand" href="#/inicio" aria-label="Ir para o início"><span class="brand-mark"><img src="./assets/logo.png" alt="" width="54" height="36"></span><span><strong>Gestor IPTV WDM</strong><small>gestão de clientes</small></span></a>
     <div class="top-actions">
       <a class="admin-back" href="/admin/dashboard.html">← Admin</a>
+      <button id="install-button" class="icon-button" type="button" title="Instalar no celular" aria-label="Instalar aplicativo">↓</button>
       <button id="theme-toggle" class="icon-button" type="button" title="Alternar tema" aria-label="Alternar tema">☼</button>
       <button id="profile-button" class="avatar" type="button" title="Editar perfil" aria-label="Editar perfil">M</button>
       <button id="logout-button" class="icon-button" type="button" title="Sair" aria-label="Sair">⇥</button>
@@ -25,7 +32,6 @@
     <a href="#/financeiro" data-route="financeiro"><span aria-hidden="true">▥</span>Financeiro</a>
     <a href="#/historico" data-route="historico"><span aria-hidden="true">▤</span>Histórico</a>
     <a href="#/renovar" data-route="renovar"><span aria-hidden="true">▣</span>Renovar</a>
-    <a href="#/tutoriais" data-route="tutoriais"><span aria-hidden="true">▷</span>Tutoriais</a>
     <a href="#/ajustes" data-route="ajustes"><span aria-hidden="true">☷</span>Ajustes</a>
   </nav>
   <div id="modal-root"></div>
@@ -33,6 +39,9 @@
   <script src="./cloud.js" defer></script>
   <script src="./pix.js" defer></script>
   <script src="./client-order.js" defer></script>
-  <script src="./script.js?v=clientes-vencimento" defer></script>
+  <script src="./phone.js" defer></script>
+  <script src="./due-status.js" defer></script>
+  <script src="./script.js?v=clientes-cores-1" defer></script>
+  <script src="./pwa.js" defer></script>
 </body>
 </html>
