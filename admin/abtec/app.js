@@ -41,15 +41,38 @@ function initials(name) {
   return name.split(" ").slice(0, 2).map(part => part[0]).join("").toUpperCase();
 }
 
+// Seletores comuns exibem apenas turmas ativas. A consulta pelo Arquivo
+// insere temporariamente só a turma arquivada solicitada, fora da lista.
+function setClassOptions(select, preferredId = selectedClass, allowArchived = false) {
+  const entries = Object.entries(classes).filter(([, item]) => !item.archivedAt);
+  const archived = allowArchived && classes[preferredId]?.archivedAt;
+  const activeId = entries.some(([id]) => id === preferredId) ? preferredId
+    : entries.some(([id]) => id === selectedClass) ? selectedClass : entries[0]?.[0];
+  select.innerHTML = entries.map(([id, item]) => `<option value="${escapeHTML(id)}">${escapeHTML(item.name)}</option>`).join("");
+  if (archived) {
+    const option = document.createElement("option");
+    option.value = preferredId;
+    option.textContent = "📦 " + classes[preferredId].name;
+    option.hidden = true;
+    option.disabled = true;
+    option.dataset.archiveConsultation = "true";
+    select.appendChild(option);
+  }
+  select.value = archived ? preferredId : (activeId || "");
+  if (!select.dataset.archiveFilterBound) {
+    select.dataset.archiveFilterBound = "true";
+    select.addEventListener("change", () => {
+      select.querySelectorAll("option[data-archive-consultation]").forEach(option => {
+        if (!option.selected) option.remove();
+      });
+    });
+  }
+}
+
 function populateClassSelects() {
-  const options = Object.entries(classes).filter(([, item]) => !item.archivedAt).map(([key, item]) => `<option value="${key}">${escapeHTML(item.name)}</option>`).join("");
-  const consultationOptions = Object.entries(classes).map(([key, item]) => `<option value="${key}">${item.archivedAt ? "📦 " : ""}${escapeHTML(item.name)}</option>`).join("");
-  classSelect.innerHTML = options;
-  historyClassSelect.innerHTML = consultationOptions;
-  rosterClassSelect.innerHTML = consultationOptions;
-  classSelect.value = selectedClass;
-  historyClassSelect.value = selectedClass;
-  rosterClassSelect.value = selectedClass;
+  setClassOptions(classSelect);
+  setClassOptions(historyClassSelect);
+  setClassOptions(rosterClassSelect);
 }
 
 function saveClasses() {
@@ -375,7 +398,7 @@ function createClass(event) {
 
 function deleteClass() {
   if (classes[selectedClass]?.archivedAt) return showToast("Restaure a turma antes de alterá-la.");
-  if (Object.keys(classes).length === 1) return showToast("É necessário manter pelo menos uma turma.");
+  if (Object.values(classes).filter(item => !item.archivedAt).length <= 1) return showToast("É necessário manter pelo menos uma turma ativa.");
   const current = classes[selectedClass];
   if (!confirm(`Excluir a turma “${current.name}” e seus registros locais?`)) return;
   delete classes[selectedClass];
@@ -431,8 +454,14 @@ function switchView(view) {
   [el("view-eyebrow").textContent, el("view-title").textContent, el("view-description").textContent] = titles[view];
   if (view === "home") renderDashboard();
   if (view === "turmas") window.renderClassesDirectory?.();
-  if (view === "historico") renderHistory();
-  if (view === "alunos") renderRoster();
+  if (view === "historico") {
+    if (classes[historyClassSelect.value]?.archivedAt) setClassOptions(historyClassSelect);
+    renderHistory();
+  }
+  if (view === "alunos") {
+    if (classes[rosterClassSelect.value]?.archivedAt) setClassOptions(rosterClassSelect);
+    renderRoster();
+  }
   if (view === "agenda") renderCalendar();
   if (view === "arquivos") window.renderArchivedClasses?.();
   document.querySelector(".sidebar").classList.remove("open");
