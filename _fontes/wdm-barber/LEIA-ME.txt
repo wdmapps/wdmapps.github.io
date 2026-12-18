@@ -1,0 +1,36 @@
+WDM Barber • Beta 1
+Windows 11 x64 | aplicação local e código para Firebase
+
+COMO TESTAR NO WINDOWS
+1. Extraia todo o ZIP para uma pasta de sua conta, por exemplo Documentos\WDM-Barber.
+2. Abra INICIAR.cmd. Mantenha a janela do servidor aberta.
+3. Caso o navegador não abra, acesse http://127.0.0.1:4387/imperial/
+4. Crie a primeira conta com e-mail, WhatsApp com DDD e senha exclusiva de teste.
+   Essa conta será a administradora local e a proprietária da Imperial.
+5. Abra Painel > Equipe. Cadastre os profissionais, seus e-mails e horários.
+   Painel > Serviços define preços e duração. Em Assinatura, ajuste a identidade.
+6. Em uma janela anônima, crie um cliente. Escolha uma foto, clique em
+   “Quero esse corte” e confirme o horário. Volte ao painel e atualize a agenda.
+7. Em Administração WDM, crie outra barbearia. Acesse o endereço gerado.
+   O primeiro profissional de uma loja nova começa inativo. Edite os serviços,
+   o preço, o horário e o nome dele antes de ativá-lo.
+8. Para testar um profissional, crie uma conta com o e-mail cadastrado para ele.
+   Na conta administradora, use Administração WDM > Validar contas locais.
+   Valide somente contas que reconheça. A verificação local é manual.
+
+Para encerrar, use Ctrl+C na janela do servidor. A pasta dados contém a base
+SQLite e os arquivos enviados. Faça o backup dessa pasta com o servidor parado.
+Ela pode conter dados pessoais. Não a publique nem a envie para o GitHub.
+
+O servidor escuta apenas neste PC. A agenda permanece entre sessões deste
+computador. Não há sincronização com o site de demonstração. Para usar um celular
+e o PC com os mesmos dados é preciso ativar a versão online.
+
+A página pública de demonstração fica em https://wdmapps.com.br/imperial/
+e usa somente o navegador do visitante. Não insira dados reais de clientes nela.
+Os pedidos simulados da página antiga não são importados.
+
+Esta edição usa Node.js 24.14.0 x64 em runtime. A licença acompanha o executável.
+O script não exige instalação global nem elevação. O ambiente de testes usou
+Node.js 24 em Linux. O inicializador de Windows não foi executado nesse ambiente.
+Consulte IMPLANTACAO.md para a versão online.

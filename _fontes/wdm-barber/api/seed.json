@@ -1,0 +1,222 @@
+{
+  "services": [
+    {
+      "name": "Corte degradê",
+      "price": 45,
+      "min": 40
+    },
+    {
+      "name": "Barba completa",
+      "price": 35,
+      "min": 30
+    },
+    {
+      "name": "Corte e barba",
+      "price": 70,
+      "min": 60
+    },
+    {
+      "name": "Corte clássico",
+      "price": 40,
+      "min": 30
+    },
+    {
+      "name": "Platinado",
+      "price": 120,
+      "min": 120
+    }
+  ],
+  "team": [
+    {
+      "name": "Rafael Costa",
+      "role": "Barbeiro e proprietário",
+      "rate": 100,
+      "start": "09:00",
+      "end": "19:00",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "skills": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "active": true
+    },
+    {
+      "name": "Lucas Rocha",
+      "role": "Especialista em degradê",
+      "rate": 40,
+      "start": "09:00",
+      "end": "19:00",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "skills": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "active": true
+    },
+    {
+      "name": "André Lima",
+      "role": "Barbeiro e colorista",
+      "rate": 40,
+      "start": "09:00",
+      "end": "19:00",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "skills": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "active": true
+    }
+  ],
+  "posts": [
+    {
+      "id": 0,
+      "name": "Degradê baixo com textura",
+      "s": 0,
+      "p": 0,
+      "likes": 124,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ]
+      ],
+      "video": false,
+      "src": "0.webp"
+    },
+    {
+      "id": 1,
+      "name": "Barba desenhada na navalha",
+      "s": 1,
+      "p": 0,
+      "likes": 89,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ],
+        [
+          "Leo",
+          "Capricho demais 👏"
+        ]
+      ],
+      "video": true,
+      "src": "barba.mp4"
+    },
+    {
+      "id": 2,
+      "name": "Mid fade com risco",
+      "s": 0,
+      "p": 1,
+      "likes": 156,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ]
+      ],
+      "video": false,
+      "src": "2.webp"
+    },
+    {
+      "id": 3,
+      "name": "Clássico com acabamento natural",
+      "s": 2,
+      "p": 0,
+      "likes": 72,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ],
+        [
+          "Leo",
+          "Capricho demais 👏"
+        ]
+      ],
+      "video": false,
+      "src": "3.webp"
+    },
+    {
+      "id": 4,
+      "name": "Acabamento na nuca",
+      "s": 3,
+      "p": 1,
+      "likes": 98,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ]
+      ],
+      "video": false,
+      "src": "4.webp"
+    },
+    {
+      "id": 5,
+      "name": "Platinado com degradê",
+      "s": 4,
+      "p": 2,
+      "likes": 113,
+      "comments": [
+        [
+          "Bruno",
+          "Ficou muito bom!"
+        ],
+        [
+          "Leo",
+          "Capricho demais 👏"
+        ]
+      ],
+      "video": false,
+      "src": "5.webp"
+    }
+  ],
+  "appointments": [],
+  "user": null,
+  "wa": "",
+  "reviews": [
+    [
+      "Pedro",
+      "Atendimento pontual e corte impecável.",
+      5
+    ],
+    [
+      "Caio",
+      "Gostei do degradê e do ambiente.",
+      5
+    ],
+    [
+      "Edu",
+      "Ótimo atendimento. Voltarei!",
+      5
+    ]
+  ]
+}

@@ -1,0 +1,8 @@
+runtime/
+dados/
+node_modules/
+.firebase/
+.env*
+.secret*
+*debug*.log
+paginas/
