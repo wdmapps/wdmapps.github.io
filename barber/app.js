@@ -95,8 +95,56 @@ const seed = {
     ["Edu", "Ótimo atendimento. Voltarei!", 5],
   ],
 };
+const live = window.BarberLive;
+let ready = !live,
+  blocked = false,
+  writing = false;
+const title = () => (live ? data.name : "Barbearia Imperial");
+function unavailable() {
+  blocked = true;
+  ready = false;
+  modal.close();
+  $("head").innerHTML = "";
+  app.innerHTML =
+    '<section class="box"><h1>Barbearia indisponível</h1><p>Não foi possível acessar esta barbearia. Confira sua conexão ou fale com o responsável.</p><button class="border" onclick="location.reload()">Tentar novamente</button></section>';
+}
+function refresh(snapshot) {
+  if (blocked) return;
+  const user = data.user;
+  if (user) user.phone = snapshot.contact;
+  data = { ...snapshot, user };
+  S = data.services;
+  P = data.team;
+  F = data.posts;
+  A = data.appointments;
+  const first = !ready;
+  ready = true;
+  render();
+  if (first && location.hash === "#/agendar") start();
+  if (first && location.hash === "#/login") login();
+}
+async function sync(fn, success) {
+  if (writing || blocked) return;
+  writing = true;
+  try {
+    await fn();
+    if (!blocked) success?.();
+  } catch (e) {
+    if (e.message === "ocupado" || e.message === "atualizado")
+      notice(
+        "Os dados mudaram. Atualize a página e escolha um horário disponível.",
+      );
+    else
+      notice(
+        "Não foi possível salvar. Confira sua conexão e atualize a página.",
+      );
+  } finally {
+    writing = false;
+  }
+}
 let key = "wdm-barber-preview-1";
 function readData() {
+  if (live) return null;
   try {
     return JSON.parse(localStorage.getItem(key));
   } catch {
@@ -148,6 +196,7 @@ function notice(msg) {
   tt = setTimeout(() => ($("toast").className = ""), 3300);
 }
 function save() {
+  if (live) throw Error("Gravação local desativada");
   try {
     localStorage.setItem(key, JSON.stringify({ ...data, user: null }));
   } catch {
@@ -187,9 +236,11 @@ function nav() {
     ["saved", "save", "Favoritos"],
   ];
   $("head").innerHTML =
-    `<button class="logo" onclick="go('shop')"><img src="mark.png" alt="">WDM<span>Barber</span></button><nav>${links.map(([p, i, n]) => btn(n, "go('" + p + "')", page === p ? "on" : "", i)).join("")}</nav><div class="row userbar">${btn("Painel", "go('admin')", page === "admin" ? "on" : "", "panel")}${btn(data.user ? '<span class="account-name">' + esc(shortName(data.user.name)) + "</span>" : "Entrar", "login()", "border", "user")}</div>`;
+    `<button class="logo" onclick="go('shop')"><img src="/barber/mark.png" alt="">WDM<span>Barber</span></button><nav>${links.map(([p, i, n]) => btn(n, "go('" + p + "')", page === p ? "on" : "", i)).join("")}</nav><div class="row userbar">${!live || live.owner ? btn("Painel", "go('admin')", page === "admin" ? "on" : "", "panel") : ""}${btn(data.user ? '<span class="account-name">' + esc(shortName(data.user.name)) + "</span>" : "Entrar", "login()", "border", "user")}</div>`;
 }
 function render() {
+  if (!ready || blocked) return;
+  if (live && !live.owner && page === "admin") page = "shop";
   nav();
   if (page === "admin") return dashboard();
   if (page === "shop") return shop();
@@ -201,11 +252,13 @@ function render() {
 function shop() {
   const now = new Date(),
     open = now.getDay() !== 0 && now.getHours() >= 9 && now.getHours() < 19;
-  app.innerHTML = `<section class="cover"><div class="intro"><img src="seal.svg" alt="" class="seal"><div><h1>Barbearia Imperial</h1><div class="meta">${btn(ic("star", true) + " " + (data.reviews.reduce((s, r) => s + r[2], 0) / data.reviews.length).toFixed(1).replace(".", ",") + " <span>(" + data.reviews.length + " avaliações)</span>", "reviews()", "rating")}<b>·</b><span>${ic("pin")} Salto, SP</span></div><div class="status ${open ? "open" : ""}">${open ? "Aberto agora" : "Fechado"}<span class="hours">· Seg a sáb, 9h às 19h</span></div></div></div><div class="cta">${btn("Agendar horário", "start()", "gold", "cal")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</div></section>
+  app.innerHTML = `<section class="cover"><div class="intro">${live ? "" : '<img src="seal.svg" alt="" class="seal">'}<div><h1>${esc(title())}</h1><div class="meta">${btn(ic("star", true) + " " + (data.reviews.reduce((s, r) => s + r[2], 0) / (data.reviews.length || 1)).toFixed(1).replace(".", ",") + " <span>(" + data.reviews.length + " avaliações)</span>", "reviews()", "rating")}<b>·</b><span>${ic("pin")} ${live ? esc(data.city) : "Salto, SP"}</span></div>${live ? '<div class="status">Consulte os horários disponíveis' : `<div class="status ${open ? "open" : ""}">${open ? "Aberto agora" : "Fechado"}<span class="hours">· Seg a sáb, 9h às 19h</span>`}</div></div></div><div class="cta">${btn("Agendar horário", "start()", "gold", "cal")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</div></section>
 <div class="tabs"><div class="scroll">${["Publicações", "Serviços", "Equipe", "Sobre"].map((n, i) => btn(n, "tab=" + i + ";shop()", tab === i ? "on" : "", ["grid", "cut", "team", "info"][i])).join("")}</div>${tab ? "" : `<div class="switch">${ib("grid", "Grade", "one=false;shop()", !one)}${ib("list", "Lista", "one=true;shop()", one)}</div>`}</div>
 ${[() => feed(F), () => services(false), () => team(false), about][tab]()}`;
 }
 function about() {
+  if (live)
+    return `<section class="box"><h2>${esc(title())}</h2><p>${esc(data.city)}</p><p>${esc(data.about)}</p>${btn("Ver avaliações", "reviews()", "border", "star")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</section>`;
   return `<section class="box"><h2>Barbearia Imperial</h2><p>Cortes clássicos, degradês e barba na navalha em Salto, SP.</p><p>Segunda a sábado, das 9h às 19h. Domingo fechado.</p><div class="row">${btn("Ver avaliações", "reviews()", "border", "star")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</div></section>`;
 }
 function reviews() {
@@ -222,6 +275,14 @@ function reviews() {
 }
 function addReview(f) {
   if (!data.user) return login(() => addReview(f));
+  if (live)
+    return sync(
+      () => live.react("review", data.user.name, f.msg.value, +f.score.value),
+      () => {
+        modal.close();
+        notice("Avaliação enviada");
+      },
+    );
   data.reviews.push([data.user.name, f.msg.value, +f.score.value]);
   save();
   render();
@@ -238,6 +299,8 @@ function actions(p, detail = false) {
   return `<div class="actions"><button class="${p.liked ? "liked" : ""}" aria-label="Curtir" onclick="togglePost(${p.id},'liked',${detail})">${ic("heart", p.liked)} ${p.likes + (p.liked ? 1 : 0)}</button><button aria-label="Comentários" onclick="detailPost(${p.id},true)">${ic("chat")} ${p.comments.length}</button>${ib("save", "Salvar nos favoritos", "togglePost(" + p.id + ",'saved'," + detail + ")", !!p.saved)}</div>`;
 }
 function feed(arr) {
+  if (live && !arr.length && page === "shop")
+    return "<p>Nenhuma publicação ainda.</p>";
   return arr.length
     ? `<section class="feed ${one ? "single" : ""}">${arr.map((p) => `<article><button class="photo" onclick="detailPost(${p.id})" aria-label="${esc(p.name)}">${media(p)}${p.video ? '<span class="play">' + ic("play", true) + "</span>" : ""}</button>${actions(p)}</article>${one ? '<div class="caption"><strong>' + esc(p.name) + "</strong>" + orderBtn(p) + "</div>" : ""}`).join("")}</section>`
     : "<p>Salve suas referências pelo ícone de favorito em cada publicação.</p>" +
@@ -258,6 +321,21 @@ function togglePost(id, field, detail) {
     return notice("Publicação de teste disponível no perfil anterior.");
   if (!data.user) return login(() => togglePost(id, field, detail));
   let p = post(id);
+  if (live)
+    return sync(
+      () =>
+        live.react(
+          field === "liked" ? "like" : "saved",
+          data.user.name,
+          "",
+          5,
+          id,
+          p[field],
+        ),
+      () => {
+        if (detail) modal.close();
+      },
+    );
   p[field] = !p[field];
   save();
   render();
@@ -276,6 +354,14 @@ function comment(id, t) {
     return notice("Essa publicação pertence a outro perfil de teste.");
   if (!t.trim()) return;
   if (!data.user) return login(() => comment(id, t));
+  if (live)
+    return sync(
+      () => live.react("comment", data.user.name, t, 5, id),
+      () => {
+        modal.close();
+        notice("Comentário enviado");
+      },
+    );
   post(id).comments.push([data.user.name, t]);
   save();
   render();
@@ -293,7 +379,7 @@ const labelOf = (u) =>
 const shortName = (n) => n.trim().split(/\s+/)[0];
 function useIdentity(u) {
   const id = u?.uid || null;
-  if (id !== activeId) {
+  if (!live && id !== activeId) {
     activeId = id;
     key = id ? "wdm-barber-session-v2-" + id : "wdm-barber-preview-1";
     data = readData() || structuredClone(seed);
@@ -301,6 +387,10 @@ function useIdentity(u) {
     P = data.team;
     A = data.appointments;
     F = data.posts;
+  }
+  if (live && id !== activeId) {
+    activeId = id;
+    live.identify(u);
   }
   data.user = u
     ? {
@@ -342,13 +432,13 @@ function login(cb = null, register = false) {
   if (u) {
     pop(
       "Meu perfil",
-      `<p><strong>${esc(u.name)}</strong><br>${esc(u.email)}</p>${u.guest ? "<p>Perfil de teste. Entre com sua conta para mostrar seu nome.</p>" + btn("Entrar com minha conta", "leave(true)", "gold wide") : `<form onsubmit="event.preventDefault();editProfile(this)"><label>Nome<input name="nome" required maxlength="80" autocomplete="name" value="${esc(u.name)}"></label><label>WhatsApp (opcional, só neste navegador)<input name="phone" type="tel" maxlength="20" value="${esc(u.phone)}"></label><button class="gold wide">Salvar perfil</button></form>${!u.verified ? btn("Reenviar verificação de e-mail", "verifyEmail()", "wide") : ""}`}${btn("Sair", "leave()", "wide")}`,
+      `<p><strong>${esc(u.name)}</strong><br>${esc(u.email)}</p>${u.guest ? "<p>Perfil de teste. Entre com sua conta para mostrar seu nome.</p>" + btn("Entrar com minha conta", "leave(true)", "gold wide") : `<form onsubmit="event.preventDefault();editProfile(this)"><label>Nome<input name="nome" required maxlength="80" autocomplete="name" value="${esc(u.name)}"></label><label>WhatsApp ${live ? "(opcional)" : "(opcional, só neste navegador)"}<input name="phone" type="tel" maxlength="20" value="${esc(u.phone)}"></label><button class="gold wide">Salvar perfil</button></form>${!u.verified ? btn("Reenviar verificação de e-mail", "verifyEmail()", "wide") : ""}`}${btn("Sair", "leave()", "wide")}`,
     );
     return;
   }
   pop(
     register ? "Criar conta" : "Entrar",
-    `<p>Use sua conta para mostrar seu nome. A agenda e as publicações desta demonstração ficam neste navegador.</p>
+    `<p>${live ? "Entre para agendar ou ver seus horários." : "Use sua conta para mostrar seu nome. A agenda e as publicações desta demonstração ficam neste navegador."}</p>
  ${btn('<span aria-hidden="true" class="glogo">G</span> Continuar com Google', "googleEnter()", "wide border google")}
  <h3>${register ? "Cadastro por e-mail" : "Ou entre com e-mail"}</h3>
  <form method="post" onsubmit="event.preventDefault();emailEnter(this,${register})">
@@ -358,7 +448,7 @@ function login(cb = null, register = false) {
  <button class="gold wide">${register ? "Criar conta" : "Entrar com e-mail"}</button></form>
  ${btn(register ? "Já tenho conta" : "Criar conta", "login(resume," + !register + ")", "wide")}
  ${register ? "" : btn("Esqueci a senha", "resetPass()", "wide")}
- ${btn("Usar cliente de teste", "guestMode()", "wide border")}`,
+ ${live ? "" : btn("Usar cliente de teste", "guestMode()", "wide border")}`,
   );
 }
 function authMessage(e) {
@@ -411,6 +501,7 @@ function completed(u) {
   else notice("Olá, " + shortName(data.user.name) + "!");
 }
 function guestMode() {
+  if (live) return;
   if (working) return;
   if (activeId || (!authReady && account))
     return notice("Aguarde a verificação da conta.");
@@ -458,7 +549,8 @@ async function editProfile(f) {
   try {
     let u = await account.rename(n);
     data.contact = f.phone.value.trim();
-    save();
+    if (live) await live.profile(data.contact);
+    else save();
     modal.close();
     useIdentity(u);
     notice("Perfil atualizado.");
@@ -509,10 +601,10 @@ function whatsapp(id) {
   let a = A.find((a) => a.id === id),
     t =
       a && page === "admin"
-        ? `Olá, ${a.customer}! Seu horário na Barbearia Imperial com ${P[a.p].name}, em ${fmt(a.date)} às ${time(a.t)}, está ${a.status.toLowerCase()}.`
+        ? `Olá, ${a.customer}! Seu horário na ${title()} com ${P[a.p].name}, em ${fmt(a.date)} às ${time(a.t)}, está ${a.status.toLowerCase()}.`
         : a
-          ? `Olá! Meu horário na Barbearia Imperial com ${P[a.p].name} em ${fmt(a.date)} às ${time(a.t)} para ${a.name} está ${a.status.toLowerCase()}.`
-          : "Olá! Gostaria de saber mais sobre os serviços da Barbearia Imperial.";
+          ? `Olá! Meu horário na ${title()} com ${P[a.p].name} em ${fmt(a.date)} às ${time(a.t)} para ${a.name} está ${a.status.toLowerCase()}.`
+          : `Olá! Gostaria de saber mais sobre os serviços da ${title()}.`;
   const num =
     a && page === "admin"
       ? (a.phone || "")
@@ -617,6 +709,8 @@ function slots(d) {
       if (
         new Date(d + "T" + time(t)) <= new Date() ||
         (p.pause && t < mins(p.back) && t + duration > mins(p.pause)) ||
+        (live &&
+          !live.available({ ...book, p: i, date: d, t, min: duration })) ||
         A.some(
           (a) =>
             a.id !== book.old &&
@@ -667,12 +761,18 @@ function reviewSlot(t) {
   let s = S[book.s];
   pop(
     "Confira seu horário",
-    `<div class="box"><h3>${esc(s.name)}</h3><p>${fmt(book.date)} às ${time(t)} · ${s.min} min</p><p>Com ${esc(P[i].name)}</p><p>Cliente · ${esc(data.user.name)}</p>${reference(book)}<h2 class="accent">${money(s.price)}</h2></div><p>Simulação local, sem cobrança ou reserva real.</p>${btn("Confirmar agendamento", "confirmSlot(" + t + "," + i + ")", "gold wide", "check")}${btn("Alterar horário", "pick(book.p,book.date)", "wide")}`,
+    `<div class="box"><h3>${esc(s.name)}</h3><p>${fmt(book.date)} às ${time(t)} · ${s.min} min</p><p>Com ${esc(P[i].name)}</p><p>Cliente · ${esc(data.user.name)}</p>${reference(book)}<h2 class="accent">${money(s.price)}</h2></div>${live ? "" : "<p>Simulação local, sem cobrança ou reserva real.</p>"}${btn("Confirmar agendamento", "confirmSlot(" + t + "," + i + ")", "gold wide", "check")}${btn("Alterar horário", "pick(book.p,book.date)", "wide")}`,
   );
 }
 function reference(a) {
   let r = post(a.ref);
   return r ? `<div class="ref">${media(r)}${esc(r.name)}</div>` : "";
+}
+function confirmed(id, i, t) {
+  pop(
+    "Horário confirmado",
+    `<p>${fmt(book.date)} às ${time(t)} com ${esc(P[i].name)}.</p>${btn("Meus horários", "go('agenda')", "gold wide", "cal")}${btn("Preparar mensagem no WhatsApp", "whatsapp(" + id + ")", "wide", "wa")}`,
+  );
 }
 function confirmSlot(t, i) {
   if (slots(book.date)[t] !== i) {
@@ -694,6 +794,21 @@ function confirmSlot(t, i) {
       phone: data.user.phone,
       status: "Confirmado",
     };
+  if (live) {
+    const old = book.old ? A.find((x) => x.id === book.old) : null;
+    if (book.old && !old) return notice("Agendamento indisponível.");
+    const random = crypto.getRandomValues(new Uint32Array(2));
+    a.id = old?.id || 1 + random[0] * 1048576 + (random[1] >>> 12);
+    a.uid = old?.uid || activeId;
+    if (old) {
+      a.customer = old.customer;
+      a.phone = old.phone;
+    }
+    return sync(
+      () => live.reserve(a, old),
+      () => confirmed(a.id, i, t),
+    );
+  }
   if (book.old)
     A.splice(
       A.findIndex((x) => x.id === book.old),
@@ -711,9 +826,9 @@ function confirmSlot(t, i) {
 
 let filter = -1;
 function appointments(owner) {
-  let items = A.filter((a) => !owner || filter < 0 || a.p === filter).sort(
-    (a, b) => a.date.localeCompare(b.date) || a.t - b.t,
-  );
+  let items = A.filter((a) =>
+    owner ? filter < 0 || a.p === filter : !live || a.uid === activeId,
+  ).sort((a, b) => a.date.localeCompare(b.date) || a.t - b.t);
   return (
     (owner
       ? `<label>Agenda de<select onchange="filter=+this.value;render()"><option value="-1">Toda a equipe</option>${P.map((p, i) => `<option value="${i}" ${filter === i ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>`
@@ -742,16 +857,55 @@ function change(id, done) {
   );
 }
 function setStatus(id, done) {
+  if (live)
+    return sync(
+      () =>
+        live.status(
+          A.find((a) => a.id === id),
+          done,
+        ),
+      () => modal.close(),
+    );
   A.find((a) => a.id === id).status = done ? "Concluído" : "Cancelado";
   save();
   modal.close();
   render();
 }
 function dashboard() {
-  app.innerHTML = `<div class="row between wraprow"><h1>Painel da barbearia</h1>${btn("Nova publicação", "newPost()", "gold", "plus")}</div><p>Barbearia Imperial · Acesso de demonstração</p><div class="tabs"><div class="scroll">${["Agenda", "Equipe", "Serviços", "Financeiro", "Assinatura"].map((s, i) => btn(s, "admin=" + i + ";render()", admin === i ? "on" : "")).join("")}</div></div>${[() => appointments(true), () => team(true), () => services(true), finance, settings][admin]()}`;
+  if (live && !live.owner) return;
+  app.innerHTML = `<div class="row between wraprow"><h1>Painel da barbearia</h1>${btn("Nova publicação", "newPost()", "gold", "plus")}</div><p>${live ? esc(title()) : "Barbearia Imperial · Acesso de demonstração"}</p><div class="tabs"><div class="scroll">${["Agenda", "Equipe", "Serviços", "Financeiro", "Assinatura"].map((s, i) => btn(s, "admin=" + i + ";render()", admin === i ? "on" : "")).join("")}</div></div>${[() => appointments(true), () => team(true), () => services(true), finance, settings][admin]()}`;
+}
+function shopSave(f) {
+  const wa = f.tel.value.replace(/[^0-9]/g, "");
+  if (!live) {
+    data.wa = wa;
+    save();
+    notice("WhatsApp atualizado");
+    return;
+  }
+  const name = f.shopName.value.trim();
+  if (!name) return notice("Informe o nome da barbearia.");
+  sync(
+    () =>
+      live.save({
+        ...data,
+        wa,
+        name,
+        city: f.city.value.trim(),
+        about: f.about.value.trim(),
+      }),
+    () => notice("Dados atualizados"),
+  );
 }
 function settings() {
-  return `<div class="box"><h2>WDM Barber · R$ 39,90/mês</h2><p>Assinatura por barbearia com vários profissionais incluídos. Nenhuma cobrança nesta demonstração.</p><p>Endereço ilustrativo · wdmapps.com.br/imperial</p><a class="border" href="WDM-Barber.png" download="WDM-Barber.png">Baixar logo WDM Barber</a></div><form onsubmit="event.preventDefault();data.wa=this.tel.value.replace(/[^0-9]/g,'');save();notice('WhatsApp atualizado')"><label>WhatsApp da barbearia com DDI e DDD<input name="tel" type="tel" value="${data.wa}" pattern="[0-9]{10,15}" placeholder="5511999999999"></label><button class="gold">Salvar número</button></form>`;
+  return `<div class="box"><h2>WDM Barber · R$ 39,90/mês</h2><p>Uma assinatura por barbearia, com vários profissionais incluídos.</p>
+ <p>${live ? "Assinatura ativa · Renovação manual" : "Demonstração · Nenhuma cobrança ou reserva real"}</p>
+ <p>O pagamento é feito diretamente à WDM Apps. Após a confirmação, a WDM Apps libera o endereço exclusivo da barbearia.</p>
+ <p>wdmapps.com.br/${live ? esc(live.slug) : "barber"}</p>
+ <a class="border" href="/barber/WDM-Barber.png" download="WDM-Barber.png">Baixar logo WDM Barber</a></div>
+ <form onsubmit="event.preventDefault();shopSave(this)">${live ? field("Barbearia", "shopName", data.name) + field("Cidade", "city", data.city, "text", "") + field("Sobre", "about", data.about, "text", "") : ""}
+ <label>WhatsApp da barbearia com DDI e DDD<input name="tel" type="tel" value="${esc(data.wa)}" pattern="[0-9]{10,15}" placeholder="5511999999999"></label>
+ <button class="gold">${live ? "Salvar dados" : "Salvar número"}</button></form>`;
 }
 function finance() {
   let rows = A.filter((a) => a.status === "Concluído"),
@@ -767,6 +921,8 @@ function field(label, name, value = "", type = "text", attrs = "required") {
   return `<label>${label}<input name="${name}" value="${esc(value)}" type="${type}" ${attrs}></label>`;
 }
 function editStaff(i = P.length) {
+  if (live && !S.length)
+    return notice("Cadastre primeiro um serviço na aba Serviços.");
   let p = P[i] || {
     rate: 40,
     days: [1, 2, 3, 4, 5, 6],
@@ -795,7 +951,7 @@ function staffSave(f, i) {
       !(v.pause >= v.start && v.back > v.pause && v.back <= v.end))
   )
     return notice("Confira nome, horários, dias e serviços.");
-  P[i] = {
+  const next = {
     ...v,
     name: v.nome.trim(),
     role: v.role.trim() || "Barbeiro",
@@ -804,6 +960,18 @@ function staffSave(f, i) {
     skills: d.getAll("skills").map(Number),
     active: !!v.active,
   };
+  if (live) {
+    const team = P.slice();
+    team[i] = next;
+    return sync(
+      () => live.save({ ...data, team }),
+      () => {
+        modal.close();
+        notice("Profissional salvo");
+      },
+    );
+  }
+  P[i] = next;
   finish("Profissional salvo");
 }
 function finish(t) {
@@ -821,19 +989,37 @@ function editService(i = S.length) {
 }
 function serviceSave(f, i) {
   let ids = new FormData(f).getAll("staff").map(Number);
-  if (!ids.length || !f.nome.value.trim())
+  if ((!ids.length && (!live || P.length)) || !f.nome.value.trim())
     return notice("Informe nome e profissional");
-  S[i] = { name: f.nome.value, price: +f.price.value, min: +f.minutes.value };
-  P.forEach((p, k) => {
+  const services = S.slice(),
+    team = structuredClone(P);
+  services[i] = {
+    name: f.nome.value,
+    price: +f.price.value,
+    min: +f.minutes.value,
+  };
+  team.forEach((p, k) => {
     p.skills = p.skills.filter((s) => s !== i);
     if (ids.includes(k)) p.skills.push(i);
   });
+  if (live)
+    return sync(
+      () => live.save({ ...data, services, team }),
+      () => {
+        modal.close();
+        notice("Serviço salvo");
+      },
+    );
+  S[i] = services[i];
+  team.forEach((p, k) => (P[k] = p));
   finish("Serviço salvo");
 }
 function newPost() {
+  if (live && !P.some((p) => p.active && p.skills.length))
+    return notice("Cadastre um serviço e um profissional ativo primeiro.");
   pop(
     "Nova publicação",
-    `<form onsubmit="event.preventDefault();publishPost(this)">${field("Título", "titleText")}<label>Foto ou vídeo de até 2 MB na demo<input type="file" accept="image/*,video/*" name="file" required></label><label>Profissional e serviço<select name="link" required>${P.map((p, i) => (p.active ? p.skills.map((s) => `<option value="${i},${s}">${esc(p.name)} · ${esc(S[s].name)}</option>`).join("") : "")).join("")}</select></label><button class="gold wide">Publicar na barbearia</button></form>`,
+    `<form onsubmit="event.preventDefault();publishPost(this)">${field("Título", "titleText")}<label>Foto ou vídeo de até 2 MB<input type="file" accept="image/*,video/*" name="file" required></label><label>Profissional e serviço<select name="link" required>${P.map((p, i) => (p.active ? p.skills.map((s) => `<option value="${i},${s}">${esc(p.name)} · ${esc(S[s].name)}</option>`).join("") : "")).join("")}</select></label><button class="gold wide">Publicar na barbearia</button></form>`,
   );
 }
 function publishPost(f) {
@@ -843,7 +1029,7 @@ function publishPost(f) {
   if (file.size > 2e6 || !file.type.match(/^(image|video)\//))
     return notice("Escolha uma foto ou um vídeo de até 2 MB");
   r.onload = () => {
-    F.unshift({
+    const item = {
       id: Date.now(),
       name: f.titleText.value,
       p,
@@ -852,7 +1038,16 @@ function publishPost(f) {
       video: file.type.startsWith("video"),
       likes: 0,
       comments: [],
-    });
+    };
+    if (live)
+      return sync(
+        () => live.publish(item),
+        () => {
+          go("shop");
+          notice("Publicação adicionada");
+        },
+      );
+    F.unshift(item);
     try {
       save();
     } catch {
@@ -864,9 +1059,14 @@ function publishPost(f) {
   };
   r.readAsDataURL(file);
 }
-render();
-listen();
-if (location.hash === "#/agendar") start();
-if (location.hash === "#/login") login();
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+if (live) {
+  live.connect(refresh, unavailable, dateKey(new Date()));
+  listen();
+} else {
+  render();
+  listen();
+  if (location.hash === "#/agendar") start();
+  if (location.hash === "#/login") login();
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+}

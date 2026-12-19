@@ -1,4 +1,4 @@
-const version = "barber-login-v2";
+const version = "barber-manual-v3";
 self.addEventListener("install", (ev) =>
   ev.waitUntil(
     caches
@@ -6,7 +6,7 @@ self.addEventListener("install", (ev) =>
       .then((c) =>
         c.addAll([
           "./",
-          "./app.js",
+          "./app.js?v=manual1",
           "./conta.js",
           "./style.css",
           "./mark.png",
@@ -30,3 +30,4 @@ self.addEventListener("fetch", (e) => {
       fetch(r).catch(() => caches.open(version).then((c) => c.match(r))),
     );
 });
+
