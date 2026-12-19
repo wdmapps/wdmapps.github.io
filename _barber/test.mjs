@@ -122,6 +122,7 @@ try {
     ref: null,
   };
   const b = { ...a, id: 102, customer: "Beto", uid: "other", t: 570 };
+  await assert.rejects(reserve(client, a, null, 0), /atualizado/);
   const result = await Promise.allSettled([
     reserve(client, a),
     reserve(other, b),
@@ -172,14 +173,24 @@ try {
   console.log("OK horário idêntico, uma confirmação");
   const moved = { ...won, t: won.t + 30 };
   await reserve(who, moved, won);
+  await assert.rejects(
+    reserve(owner, { id: won.id, status: "Concluído", rate: 40 }, won),
+    /atualizado/,
+  );
+  await assert.rejects(reserve(owner, { ...won, status: "Cancelado" }, won), /atualizado/);
+  assert.equal((await get(owner, path)).data().t, moved.t);
+  console.log("OK alterações de catálogo, cancelamento e conclusão com dados antigos");
   const another = { ...moved, p: 1, date: "2027-01-18" };
   await reserve(owner, another, moved);
   await reserve(who, { ...another, status: "Cancelado" }, another);
-  await reserve(client, { ...a, id: 201 });
-  await updateDoc(doc(owner, "appointments/201"), {
+  const final = { ...a, id: 201 };
+  await reserve(client, final, null, 1);
+  await reserve(owner, {
+    id: 201,
     status: "Concluído",
     rate: 40,
-  });
+  }, final);
+  assert.equal((await get(owner, "appointments/201")).data().rate, 40);
   await publish(owner, {
     id: 42,
     p: 0,

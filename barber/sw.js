@@ -1,4 +1,4 @@
-const version = "barber-manual-v3";
+const version = "barber-manual-v4";
 self.addEventListener("install", (ev) =>
   ev.waitUntil(
     caches
@@ -6,7 +6,7 @@ self.addEventListener("install", (ev) =>
       .then((c) =>
         c.addAll([
           "./",
-          "./app.js?v=manual1",
+          "./app.js?v=manual2",
           "./conta.js",
           "./style.css",
           "./mark.png",

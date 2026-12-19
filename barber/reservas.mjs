@@ -12,7 +12,7 @@ export function available(days, a, old = 0) {
   const slots = days[dayKey(a)] || [];
   return !slots.slice(first(a), last(a)).some((id) => id && id !== old);
 }
-export function reserve(shop, next, old = null) {
+export function reserve(shop, next, old = null, revision) {
   return runTransaction(shop.firestore, async (tx) => {
     const target = doc(shop, "appointments", String(next.id));
     if (old) {
@@ -20,11 +20,19 @@ export function reserve(shop, next, old = null) {
       if (
         !previous ||
         previous.status !== "Confirmado" ||
-        previous.t !== old.t ||
-        previous.min !== old.min ||
-        dayKey(previous) !== dayKey(old)
+        ["id", "uid", "date", "t", "p", "s", "min", "name", "price"].some(
+          (field) => previous[field] !== old[field],
+        )
       )
         throw Error("atualizado");
+      if (next.status === "Concluído") {
+        tx.update(target, { status: next.status, rate: next.rate });
+        return;
+      }
+    }
+    if (revision !== undefined && next.status === "Confirmado") {
+      const catalog = (await tx.get(doc(shop, "public/catalog"))).data();
+      if (catalog?.revision !== revision) throw Error("atualizado");
     }
     const days = new Map();
     for (const a of [old, next]) {

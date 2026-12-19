@@ -128,11 +128,13 @@ function refresh(snapshot) {
 }
 async function sync(fn, success) {
   if (writing || blocked) return;
+  const session = activeId;
   writing = true;
   try {
     await fn();
-    if (!blocked) success?.();
+    if (!blocked && session === activeId) success?.();
   } catch (e) {
+    if (blocked || session !== activeId) return;
     if (e.message === "ocupado" || e.message === "atualizado")
       notice(
         "Os dados mudaram. Atualize a página e escolha um horário disponível.",
@@ -382,6 +384,7 @@ const labelOf = (u) =>
 const shortName = (n) => n.trim().split(/\s+/)[0];
 function useIdentity(u) {
   const id = u?.uid || null;
+  if (id !== activeId) pendingStatus = null;
   if (!live && id !== activeId) {
     activeId = id;
     key = id ? "wdm-barber-session-v2-" + id : "wdm-barber-preview-1";
@@ -421,7 +424,9 @@ function listen() {
         page = "shop";
         tab = 0;
       }
-      useIdentity(u);
+      const restoring = first && u && modal.open && modal.querySelector("[name=senha]");
+      if (restoring) completed(u);
+      else useIdentity(u);
     },
     () => {
       authReady = true;
@@ -601,8 +606,10 @@ async function verifyEmail() {
 }
 
 function whatsapp(id) {
-  let a = A.find((a) => a.id === id),
-    t =
+  const a = A.find((a) => a.id === id) ||
+    (book.confirmed?.id === id ? book.confirmed : null);
+  if (id != null && !a) return notice("Agendamento indisponível.");
+  const t =
       a && page === "admin"
         ? `Olá, ${a.customer}! Seu horário na ${title()} com ${P[a.p].name}, em ${fmt(a.date)} às ${time(a.t)}, está ${a.status.toLowerCase()}.`
         : a
@@ -694,7 +701,9 @@ function chooseStaff() {
               : "",
           ).join("")
         : "<p>Sem profissionais disponíveis para esse serviço.</p>") +
-      btn("Trocar serviço", "book.p=-1;chooseService()", "wide"),
+      (live && book.old
+        ? "<p>Ao reagendar, o serviço continua o mesmo.</p>"
+        : btn("Trocar serviço", "book.p=-1;chooseService()", "wide")),
   );
 }
 function slots(d) {
@@ -753,6 +762,10 @@ function pick(i, d) {
   let sel = modal.querySelector(".dates .gold");
   sel.parentElement.scrollLeft = sel.offsetLeft - 70;
 }
+function terms(i, t) {
+  const s = S[book.s];
+  return JSON.stringify([book.date, t, i, P[i].name, s.name, s.min, s.price]);
+}
 function reviewSlot(t) {
   if (!S[book.s] || (book.ref != null && !post(book.ref))) {
     start();
@@ -761,31 +774,43 @@ function reviewSlot(t) {
   let i = slots(book.date)[t];
   if (i == null) return pick(book.p, book.date);
   if (!data.user) return login(() => reviewSlot(t));
+  book.reviewed = terms(i, t);
+  const customer = book.previous?.customer ?? data.user.name;
   let s = S[book.s];
   pop(
     "Confira seu horário",
-    `<div class="box"><h3>${esc(s.name)}</h3><p>${fmt(book.date)} às ${time(t)} · ${s.min} min</p><p>Com ${esc(P[i].name)}</p><p>Cliente · ${esc(data.user.name)}</p>${reference(book)}<h2 class="accent">${money(s.price)}</h2></div>${live ? "" : "<p>Simulação local, sem cobrança ou reserva real.</p>"}${btn("Confirmar agendamento", "confirmSlot(" + t + "," + i + ")", "gold wide", "check")}${btn("Alterar horário", "pick(book.p,book.date)", "wide")}`,
+    `<div class="box"><h3>${esc(s.name)}</h3><p>${fmt(book.date)} às ${time(t)} · ${s.min} min</p><p>Com ${esc(P[i].name)}</p><p>Cliente · ${esc(customer)}</p>${reference(book)}<h2 class="accent">${money(s.price)}</h2></div>${live ? "" : "<p>Simulação local, sem cobrança ou reserva real.</p>"}${btn("Confirmar agendamento", "confirmSlot(" + t + "," + i + ")", "gold wide", "check")}${btn("Alterar horário", "pick(book.p,book.date)", "wide")}`,
   );
 }
 function reference(a) {
   let r = post(a.ref);
   return r ? `<div class="ref">${media(r)}${esc(r.name)}</div>` : "";
 }
-function confirmed(id, i, t) {
+function confirmed(a) {
+  book.confirmed = a;
+  const { id, p: i, t } = a;
   pop(
     "Horário confirmado",
-    `<p>${fmt(book.date)} às ${time(t)} com ${esc(P[i].name)}.</p>${btn("Meus horários", "go('agenda')", "gold wide", "cal")}${btn("Preparar mensagem no WhatsApp", "whatsapp(" + id + ")", "wide", "wa")}`,
+    `<p>${fmt(a.date)} às ${time(t)} com ${esc(P[i].name)}.</p>${btn("Meus horários", "go('agenda')", "gold wide", "cal")}${btn("Preparar mensagem no WhatsApp", "whatsapp(" + id + ")", "wide", "wa")}`,
   );
 }
 function confirmSlot(t, i) {
+  if (!data.user || !S[book.s]) return start();
   if (slots(book.date)[t] !== i) {
-    pick(book.p);
+    pick(book.p, book.date);
     return notice("Horário indisponível. Escolha outro.");
   }
-  let id = book.old || Date.now(),
+  if (book.reviewed !== terms(i, t)) {
+    reviewSlot(t);
+    return notice("Os dados do serviço mudaram. Confira antes de confirmar.");
+  }
+  const old = book.previous;
+  const id = book.old || Date.now(),
     s = S[book.s],
     a = {
-      ...book,
+      date: book.date,
+      s: book.s,
+      ref: book.ref,
       id,
       p: i,
       t,
@@ -793,23 +818,21 @@ function confirmSlot(t, i) {
       price: s.price,
       min: s.min,
       rate: P[i].rate,
-      customer: data.user.name,
-      phone: data.user.phone,
+      customer: old?.customer ?? data.user.name,
+      phone: old?.phone ?? data.user.phone,
       status: "Confirmado",
     };
   if (live) {
-    const old = book.old ? A.find((x) => x.id === book.old) : null;
-    if (book.old && !old) return notice("Agendamento indisponível.");
     const random = crypto.getRandomValues(new Uint32Array(2));
     a.id = old?.id || 1 + random[0] * 1048576 + (random[1] >>> 12);
     a.uid = old?.uid || activeId;
-    if (old) {
-      a.customer = old.customer;
-      a.phone = old.phone;
-    }
+    const current = $("mt");
     return sync(
       () => live.reserve(a, old),
-      () => confirmed(a.id, i, t),
+      () => {
+        if ($("mt") === current && modal.open) confirmed(a);
+        else notice("Horário confirmado. Consulte Meus horários.");
+      },
     );
   }
   if (book.old)
@@ -821,10 +844,7 @@ function confirmSlot(t, i) {
   else A.push(a);
   save();
   render();
-  pop(
-    "Horário confirmado",
-    `<p>${fmt(a.date)} às ${time(t)} com ${esc(P[i].name)}.</p>${btn("Meus horários", "go('agenda')", "gold wide", "cal")}${btn("Preparar mensagem no WhatsApp", "whatsapp(" + id + ")", "wide", "wa")}`,
-  );
+  confirmed(a);
 }
 
 let filter = -1;
@@ -846,13 +866,18 @@ function appointments(owner) {
 }
 function move(id) {
   let a = A.find((a) => a.id === id);
-  book = { s: a.s, p: a.p, ref: a.ref, old: id };
+  if (!a || a.status !== "Confirmado") return notice("Agendamento indisponível.");
+  book = { s: a.s, p: a.p, ref: a.ref, old: id, previous: { ...a } };
   chooseStaff();
 }
+let pendingStatus;
 function change(id, done) {
+  const a = A.find((item) => item.id === id);
+  if (!a || a.status !== "Confirmado") return notice("Agendamento indisponível.");
+  pendingStatus = { ...a };
   pop(
     done ? "Concluir atendimento?" : "Cancelar agendamento?",
-    btn(
+    `<p>${esc(a.customer)} · ${esc(a.name)}<br>${fmt(a.date)} às ${time(a.t)} com ${esc(P[a.p].name)}</p>` + btn(
       done ? "Confirmar conclusão" : "Sim, cancelar",
       "setStatus(" + id + "," + done + ")",
       "gold wide",
@@ -860,16 +885,16 @@ function change(id, done) {
   );
 }
 function setStatus(id, done) {
+  const current = A.find((a) => a.id === id);
+  const selected = pendingStatus;
+  if (selected?.id !== id || current?.status !== "Confirmado")
+    return notice("Agendamento indisponível.");
   if (live)
     return sync(
-      () =>
-        live.status(
-          A.find((a) => a.id === id),
-          done,
-        ),
+      () => live.status(selected, done),
       () => modal.close(),
     );
-  A.find((a) => a.id === id).status = done ? "Concluído" : "Cancelado";
+  current.status = done ? "Concluído" : "Cancelado";
   save();
   modal.close();
   render();

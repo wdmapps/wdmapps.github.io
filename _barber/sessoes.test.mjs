@@ -1,7 +1,12 @@
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { JSDOM } from "jsdom";
 import * as firestore from "firebase/firestore";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { provision } from "./contas.mjs";
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 
 import assert from "node:assert/strict";
 import {
@@ -10,7 +15,9 @@ import {
   saveCatalog,
   publish,
 } from "../barber/reservas.mjs";
-const { getDoc, doc, setDoc } = firestore;
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8787";
+const operator = getFirestore(initializeApp({ projectId: "demo-barber" }));
+const root = mkdtempSync(join(tmpdir(), "barber-sessoes-"));
 const env = await initializeTestEnvironment({
   projectId: "demo-barber",
   firestore: {
@@ -29,7 +36,7 @@ const until = async (fn, msg) => {
 const windows = [],
   listeners = [];
 function session(uid) {
-  const dom = new JSDOM(readFileSync("_barber/loja.html", "utf8"), {
+  const dom = new JSDOM(readFileSync(join(root, "teste/index.html"), "utf8"), {
     url: "https://wdmapps.com.br/teste/",
     runScripts: "outside-only",
   });
@@ -84,28 +91,19 @@ function session(uid) {
   return w;
 }
 try {
-  await env.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore();
-    await setDoc(doc(db, "barberManual/teste"), {
-      ownerEmail: "dono@example.org",
-      active: true,
-    });
-    await setDoc(doc(db, "barberManual/teste/public/catalog"), {
-      name: "Barbearia Teste",
-      team: [],
-      services: [],
-      city: "Salto",
-      wa: "",
-      about: "",
-      revision: 0,
-    });
+  await env.clearFirestore();
+  await provision(operator, root, "criar", "teste", {
+    name: "Barbearia Teste",
+    city: "Salto",
+    email: "dono@example.org",
+    paid: true,
   });
   const o = session("dono"),
     a = session("ana"),
     b = session("bruno");
   await until(() => o.BarberLive.owner, "owner");
   assert(!a.BarberLive.owner);
-  await o.BarberLive.save({
+  const catalog = {
     name: "Barbearia Real",
     city: "Salto",
     wa: "",
@@ -124,7 +122,8 @@ try {
         rate: 35,
       },
     ],
-  });
+  };
+  await o.BarberLive.save(catalog);
   await until(
     () =>
       [a, b, o].every(
@@ -147,6 +146,15 @@ try {
   const t = first(a);
   assert.equal(first(b), t);
   a.reviewSlot(t);
+  await o.BarberLive.save({
+    ...catalog,
+    revision: 1,
+    services: [{ name: "Corte", min: 40, price: 52 }],
+  });
+  await until(() => a.services(false).includes("52"), "novo preço");
+  await a.confirmSlot(t, 0);
+  assert.match(a.document.querySelector("dialog").textContent, /mudaram/);
+  assert.equal(first(b), t);
   await a.confirmSlot(t, 0);
   await until(
     () => o.document.querySelector("#app").textContent.includes("ana"),
@@ -165,18 +173,51 @@ try {
     (b) => b.textContent === "Cancelar",
   );
   const id = Number(btn.getAttribute("onclick").match(/\d+/)[0]);
+  o.change(id, true);
+  a.move(id);
+  a.pick(0);
+  const otherDay = a.document.querySelectorAll(".dates button")[3];
+  const date = otherDay.getAttribute("onclick").match(/'(.*?)'/)[1];
+  a.pick(0, date);
+  const movedTime = first(a);
+  a.reviewSlot(movedTime);
+  await a.confirmSlot(movedTime, 0);
+  const formatted = date.split("-").reverse().join("/");
+  await until(() => o.document.querySelector("#app").textContent.includes(formatted), "reagendamento");
+  await o.setStatus(id, true);
+  assert.match(o.document.querySelector("dialog").textContent, /dados mudaram/);
+  assert(!o.document.querySelector("#app").textContent.includes("Concluído"));
+  o.document.querySelector("dialog").close();
+  a.go("agenda");
+  await until(() => a.document.querySelector("#app").textContent.includes(formatted), "nova data");
+  b.pick(0, date);
+  await until(() => first(b) !== movedTime, "novo bloqueio");
+  a.change(id, false);
   await a.setStatus(id, false);
   await until(
     () => o.document.querySelector("#app").textContent.includes("Cancelado"),
     "cancel",
   );
-  b.pick(0);
-  await until(() => first(b) === t, "reopen");
+  await until(() => first(b) === movedTime, "reopen");
+  b.reviewSlot(movedTime);
+  await b.confirmSlot(movedTime, 0);
+  await until(() => o.document.querySelector("#app").textContent.includes("bruno"), "nova reserva");
+  const finish = [...o.document.querySelectorAll("#app button")].find(
+    (button) => button.textContent === "Concluir",
+  );
+  const otherId = Number(finish.getAttribute("onclick").match(/\d+/)[0]);
+  o.change(otherId, true);
+  await o.setStatus(otherId, true);
+  await until(() => o.finance().includes("52,00"), "receita");
+  assert.match(o.finance(), /18,20/);
+  assert(!a.document.querySelector("#app").textContent.includes("bruno"));
   console.log(
-    "OK 3 sessões simultâneas, catálogo, reserva, disponibilidade sincronizada, privacidade, cancelamento e reabertura",
+    "OK ativação, 3 sessões, preço, reserva, reagendamento, conflito, privacidade, cancelamento, reabertura, conclusão e comissão",
   );
 } finally {
   listeners.forEach((off) => off());
   await env.cleanup();
+  await operator.terminate();
+  rmSync(root, { recursive: true, force: true });
   windows.forEach((w) => w.close());
 }

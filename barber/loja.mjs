@@ -14,9 +14,8 @@ import {
   setDoc,
   addDoc,
   deleteDoc,
-  updateDoc,
 } from "firebase/firestore";
-import { reserve, available, saveCatalog, publish } from "./reservas.mjs";
+import { reserve, available, saveCatalog, publish } from "./reservas.mjs?v=2";
 
 const slug = location.pathname.split("/")[1];
 if (!/^[a-z0-9][a-z0-9-]{1,55}$/.test(slug) || slug === "barber")
@@ -34,6 +33,7 @@ let personal = [],
   catalog,
   owner = false,
   uid = null,
+  profileReady = false,
   profile = {},
   appointments = [],
   days = {};
@@ -187,6 +187,7 @@ async function identify(user) {
   personal = [];
   appointments = [];
   profile = {};
+  profileReady = false;
   uid = user?.uid || null;
   emit();
   if (!uid || failed) return;
@@ -235,6 +236,7 @@ async function identify(user) {
   }
   observe(ref("clients/" + uid), (s) => {
     profile = s.data() || {};
+    profileReady = true;
   });
   if (owner)
     observe(ref("private/team"), (s) => {
@@ -291,13 +293,24 @@ window.BarberLive = {
   available: (a) => available(days, a, a.old),
   save: ({ team, services, wa, name, about, city, revision }) =>
     saveCatalog(shop, { team, services, wa, name, about, city, revision }),
-  reserve: (a, old) => reserve(shop, record(a), old),
+  async reserve(a, old) {
+    const next = record(a);
+    const version = roleVersion, revision = catalog.revision;
+    // O login pode terminar antes de chegar o primeiro retrato do perfil.
+    if (!old && !profileReady && uid) {
+      const contact = await value(ref("clients/" + uid));
+      if (version !== roleVersion || failed) throw Error("atualizado");
+      next.phone = contact?.phone || "";
+    }
+    return reserve(shop, next, old, revision);
+  },
   status: (a, done) =>
     done
-      ? updateDoc(ref("appointments/" + a.id), {
+      ? reserve(shop, {
           status: "Concluído",
+          id: a.id,
           rate: Number(a.rate || 0),
-        })
+        }, a)
       : reserve(shop, record({ ...a, status: "Cancelado" }), a),
   profile: (phone) => setDoc(ref("clients/" + uid), { phone }, { merge: true }),
   publish: (p) => publish(shop, p),
@@ -318,7 +331,7 @@ window.BarberLive = {
   },
 };
 const script = document.createElement("script");
-script.src = "/barber/app.js?v=manual1";
+script.src = "/barber/app.js?v=manual2";
 script.onerror = () =>
   (document.getElementById("app").textContent =
     "Não foi possível abrir a loja. Atualize a página.");
