@@ -26,6 +26,7 @@ Instale firebase@11.10.0, @firebase/rules-unit-testing@4, jsdom@26 e firebase-ad
 
     node _barber/interface.test.mjs
     node _barber/test.mjs
+    node _barber/sessoes.test.mjs
     FIRESTORE_EMULATOR_HOST=127.0.0.1:8787 node _barber/contas.test.mjs
 
 Antes da primeira entrega, valide com contas reais do titular e do cliente em dispositivos diferentes. Verifique o login Google, o painel, a gravação de uma reserva e o bloqueio do horário. As publicações usam partes de até 640 mil caracteres no Firestore e o limite de arquivo da interface é 2 MB. Acompanhe o consumo do projeto gratuito.

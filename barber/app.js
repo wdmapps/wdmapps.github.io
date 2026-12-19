@@ -120,6 +120,9 @@ function refresh(snapshot) {
   const first = !ready;
   ready = true;
   render();
+  if (modal.open && modal.querySelector(".times") && book.date && S[book.s]) {
+    pick(book.p, book.date);
+  }
   if (first && location.hash === "#/agendar") start();
   if (first && location.hash === "#/login") login();
 }
