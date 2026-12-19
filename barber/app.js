@@ -1104,7 +1104,7 @@ function shopSave(f) {
   );
 }
 function settings() {
-  return `<div class="box"><h2>WDM Barber · R$ 39,90/mês</h2><p>Uma assinatura por barbearia, com vários profissionais incluídos.</p>
+  return `<div class="box"><h2>WDM Barber · R$ 29,90/mês</h2><p>Uma assinatura por barbearia, com vários profissionais incluídos.</p>
  <p>${live ? "Assinatura ativa · Renovação manual" : "Demonstração · Nenhuma cobrança ou reserva real"}</p>
  <p>O pagamento é feito diretamente à WDM Apps. Após a confirmação, a WDM Apps libera o endereço exclusivo da barbearia.</p>
  <p>wdmapps.com.br/${live ? esc(live.slug) : "barber"}</p>

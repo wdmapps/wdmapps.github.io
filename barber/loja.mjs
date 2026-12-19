@@ -331,7 +331,7 @@ window.BarberLive = {
   },
 };
 const script = document.createElement("script");
-script.src = "/barber/app.js?v=vitrine1";
+script.src = "/barber/app.js?v=vitrine2";
 script.onerror = () =>
   (document.getElementById("app").textContent =
     "Não foi possível abrir a loja. Atualize a página.");

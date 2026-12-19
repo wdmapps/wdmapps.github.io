@@ -81,6 +81,12 @@ for (const role of ["demo", "visitor", "owner"]) {
       },
     };
   w.eval(source);
+  const referral = doc.querySelector("footer .wdm-referral");
+  assert.equal(referral.textContent, "Quer um site como este? Conheça a WDM Apps");
+  const link = referral.querySelector("a");
+  assert.equal(link.href, "https://wdmapps.com.br/landingpage/");
+  assert.equal(link.target, "_blank");
+  assert(link.relList.contains("noopener"));
   const text = () => doc.getElementById("app").textContent;
   const head = () => doc.getElementById("head").textContent;
   assert.equal(text().includes("Imperial"), demo);
@@ -104,6 +110,7 @@ for (const role of ["demo", "visitor", "owner"]) {
   w.go("admin");
   assert.equal(text().includes("Nova publicação"), demo || owner);
   if (owner || demo) {
+    assert(w.settings().includes("R$ 29,90/mês"));
     assert(w.settings().includes("diretamente à WDM Apps"));
     assert(!w.settings().includes("/imperial"));
   }

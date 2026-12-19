@@ -116,6 +116,9 @@ figcaption span{color:var(--gold);letter-spacing:.12em;margin-left:12px}
 .opening .current-day{color:var(--gold)}
 .opening span{text-align:right}
 footer.wrap{border-top:1px solid var(--line);padding-top:26px}
+.wdm-referral{margin-top:8px;color:var(--muted);line-height:1.7}
+.wdm-referral a{padding:6px 2px;font-size:inherit;font-weight:650;color:var(--gold);white-space:nowrap}
+.wdm-referral a:hover,.wdm-referral a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1220px){
   .bar,.storefront .wrap{width:92%}
   .bar{gap:12px}

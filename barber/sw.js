@@ -1,4 +1,4 @@
-const version = "barber-vitrine-v1";
+const version = "barber-vitrine-v2";
 self.addEventListener("install", (ev) =>
   ev.waitUntil(
     caches
@@ -6,10 +6,10 @@ self.addEventListener("install", (ev) =>
       .then((c) =>
         c.addAll([
           "./",
-          "./app.js?v=vitrine1",
+          "./app.js?v=vitrine2",
           "./conta.js",
           "./style.css",
-          "./vitrine.css?v=1",
+          "./vitrine.css?v=2",
           "./fonts/cormorant-garamond-latin-600-normal.woff2",
           "./fonts/cormorant-garamond-latin-600-italic.woff2",
           "./fonts/manrope-latin-wght-normal.woff2",
