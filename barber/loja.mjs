@@ -21,7 +21,7 @@ import { reserve, available, saveCatalog, publish } from "./reservas.mjs";
 const slug = location.pathname.split("/")[1];
 if (!/^[a-z0-9][a-z0-9-]{1,55}$/.test(slug) || slug === "barber")
   throw Error("Endereço inválido");
-const shop = doc(getFirestore(getApp("wdm-barber")), "barbers", slug);
+const shop = doc(getFirestore(getApp("wdm-barber")), "barberManual", slug);
 const ref = (p) => doc(shop, p);
 const value = async (r) => (await getDocFromServer(r)).data();
 const list = (p) => collection(shop, p);

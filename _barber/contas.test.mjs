@@ -15,7 +15,7 @@ try {
   for (const key of ["admin", "barber", "../mal", "imperial", ""])
     await assert.rejects(run("criar", key, data));
   await assert.rejects(run("criar", "testeloja", { ...data, paid: false }));
-  assert.equal((await db.doc("barbers/testeloja").get()).exists, false);
+  assert.equal((await db.doc("barberManual/testeloja").get()).exists, false);
   for (const key of ["testeloja", "testeloja2"]) {
     assert.equal(
       await run("criar", key, data),
@@ -26,15 +26,15 @@ try {
     assert(html.includes("/barber/loja.mjs"));
     await assert.rejects(run("criar", key, data));
     assert.deepEqual(
-      (await db.doc("barbers/" + key + "/public/catalog").get()).data().team,
+      (await db.doc("barberManual/" + key + "/public/catalog").get()).data().team,
       [],
     );
   }
   await run("suspender", "testeloja");
-  assert.equal((await db.doc("barbers/testeloja").get()).data().active, false);
+  assert.equal((await db.doc("barberManual/testeloja").get()).data().active, false);
   await assert.rejects(run("renovar", "testeloja"));
   await run("renovar", "testeloja", data);
-  assert.equal((await db.doc("barbers/testeloja").get()).data().active, true);
+  assert.equal((await db.doc("barberManual/testeloja").get()).data().active, true);
   console.log(
     "OK sem pagamento, endereços reservados, 2 contas vazias, sem duplicação, suspensão e renovação",
   );

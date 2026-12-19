@@ -4,9 +4,7 @@ A demonstração em /barber/ usa o armazenamento do navegador. Os endereços das
 
 ## Publicar as regras
 
-Use o projeto exclusivo wdm-barber. O firebase.json da raiz do site pertence ao Shopping. Confira e preserve as regras existentes de outros caminhos antes de publicar o bloco barbers. Se o banco estiver dedicado a esta versão, execute na pasta _barber com a CLI Firebase autenticada.
-
-    firebase deploy --only firestore:rules --config firebase.json --project wdm-barber
+Use o projeto exclusivo wdm-barber. O firebase.json da raiz do site pertence ao Shopping. As regras do projeto já protegem outras coleções, inclusive barbers. Incorpore apenas o bloco match /barberManual/{shop} de firestore.rules dentro de match /databases/{database}/documents no console. Preserve o restante e confira a versão ativa. O arquivo de regras isolado serve aos testes. Publicá-lo sozinho substituiria as regras anteriores.
 
 ## Criar após confirmação do recebimento
 

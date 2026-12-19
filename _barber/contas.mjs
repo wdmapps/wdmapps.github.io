@@ -36,7 +36,7 @@ export async function provision(
   if (["criar", "renovar"].includes(action) && !paid)
     throw Error("Confirmação manual do pagamento obrigatória");
   const dir = join(root, slug);
-  const site = db.doc("barbers/" + slug);
+  const site = db.doc("barberManual/" + slug);
   if (action === "suspender" || action === "renovar") {
     const changes =
       action === "suspender"

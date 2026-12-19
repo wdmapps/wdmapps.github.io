@@ -34,7 +34,7 @@ const tenant = (uid, shop = "foo", verified = true) =>
         })
       : env.unauthenticatedContext()
     ).firestore(),
-    "barbers",
+    "barberManual",
     shop,
   );
 const owner = tenant("owner"),
@@ -76,15 +76,15 @@ try {
       ["foo", "owner"],
       ["bar", "boss"],
     ]) {
-      await setDoc(doc(db, "barbers", id), {
+      await setDoc(doc(db, "barberManual", id), {
         ownerEmail: name + "@example.org",
         active: true,
       });
-      await setDoc(doc(db, "barbers", id, "public/catalog"), seed);
+      await setDoc(doc(db, "barberManual", id, "public/catalog"), seed);
     }
   });
   await assertFails(
-    setDoc(doc(owner.firestore, "barbers/new"), {
+    setDoc(doc(owner.firestore, "barberManual/new"), {
       ownerEmail: "owner@example.org",
       active: true,
     }),
@@ -202,7 +202,7 @@ try {
       video: false,
     }),
   );
-  await admin((db) => updateDoc(doc(db, "barbers/foo"), { active: false }));
+  await admin((db) => updateDoc(doc(db, "barberManual/foo"), { active: false }));
   await assertFails(get(visitor, "public/catalog"));
   await assertFails(get(owner, "private/team"));
   await assertFails(reserve(client, { ...a, id: 301, t: 720 }));

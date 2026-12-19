@@ -1,8 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  match /barbers/{shop} {
-   function path() { return /databases/$(database)/documents/barbers/$(shop); }
+  match /barberManual/{shop} {
+   function path() { return /databases/$(database)/documents/barberManual/$(shop); }
    function signed() { return request.auth != null; }
    function live() { return get(path()).data.active == true; }
    function owner() {
@@ -25,9 +25,9 @@ service cloud.firestore {
    match /clients/{uid} {
     allow get,create,update: if live() && signed() && request.auth.uid == uid;
    }
-   function booking(id) { return /databases/$(database)/documents/barbers/$(shop)/appointments/$(id); }
+   function booking(id) { return /databases/$(database)/documents/barberManual/$(shop)/appointments/$(id); }
    function day(a) { return a.date + '_' + string(a.p); }
-   function agenda(a) { let key = day(a); return /databases/$(database)/documents/barbers/$(shop)/days/$(key); }
+   function agenda(a) { let key = day(a); return /databases/$(database)/documents/barberManual/$(shop)/days/$(key); }
    function manages(a) { return signed() && (a.uid == request.auth.uid || owner()); }
    function start(a) { return int(a.t / 30); }
    function end(a) { return start(a) + int((a.min + 29) / 30); }
@@ -41,7 +41,7 @@ service cloud.firestore {
     return d.free == a.id && ((next.status == 'Confirmado' && day(next) == day(a)) || !d.slots.hasAny([a.id]));
    }
    function valid(a) {
-    let c = get(/databases/$(database)/documents/barbers/$(shop)/public/catalog).data;
+    let c = get(/databases/$(database)/documents/barberManual/$(shop)/public/catalog).data;
     let s = c.services[a.s];
     let p = c.team[a.p];
     return a.keys().hasOnly(['uid','id','name','s','p','min','price','customer','phone','ref','status','date','t'])
