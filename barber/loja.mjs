@@ -32,6 +32,7 @@ let personal = [],
   posts = [],
   catalog,
   owner = false,
+  trial = false,
   uid = null,
   profileReady = false,
   profile = {},
@@ -184,6 +185,7 @@ async function identify(user) {
   privateListeners.forEach((un) => un());
   privateListeners = [];
   owner = false;
+  trial = false;
   personal = [];
   appointments = [];
   profile = {};
@@ -192,9 +194,12 @@ async function identify(user) {
   emit();
   if (!uid || failed) return;
   let role = false;
+  let isTrial = false;
   if (user.emailVerified) {
     try {
-      role = (await value(shop))?.active === true;
+      const account = await value(shop);
+      role = account?.active === true;
+      isTrial = role && account.trial === true && !account.lastPayment;
     } catch (e) {
       if (e.code !== "permission-denied") return abort();
     }
@@ -212,6 +217,7 @@ async function identify(user) {
   }
   if (version !== roleVersion || failed) return;
   owner = role;
+  trial = isTrial;
   emit();
   function observe(r, fn) {
     privateListeners.push(
@@ -290,6 +296,9 @@ window.BarberLive = {
   get owner() {
     return owner;
   },
+  get trial() {
+    return owner && trial;
+  },
   available: (a) => available(days, a, a.old),
   save: ({ team, services, wa, name, about, city, revision }) =>
     saveCatalog(shop, { team, services, wa, name, about, city, revision }),
@@ -331,7 +340,7 @@ window.BarberLive = {
   },
 };
 const script = document.createElement("script");
-script.src = "/barber/app.js?v=vitrine2";
+script.src = "/barber/app.js?v=vitrine3";
 script.onerror = () =>
   (document.getElementById("app").textContent =
     "Não foi possível abrir a loja. Atualize a página.");
