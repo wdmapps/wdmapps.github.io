@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id),
   app = $("app"),
   modal = $("modal");
 const paths = {
+  arrow: "M4 12h16m-7-7 7 7-7 7",
+  menu: "M3 6h18M3 12h18M3 18h18",
   home: "M3 10l2-7h14l2 7M3 10a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0M5 14v7h14v-7M10 21v-5h4v5",
   cal: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h.1m3.9 0h.1m3.9 0h.1",
   save: "M5 4Q5 3 7 3h10q2 0 2 2v16l-7-5-7 5Z",
@@ -102,6 +104,7 @@ let ready = !live,
 const title = () => (live ? data.name : "Barbearia Imperial");
 function unavailable() {
   blocked = true;
+  app.classList.remove("storefront");
   ready = false;
   modal.close();
   $("head").innerHTML = "";
@@ -158,7 +161,6 @@ function readData() {
 }
 let data = readData() || structuredClone(seed),
   page = "shop",
-  tab = 0,
   admin = 0,
   one = false,
   tt,
@@ -230,23 +232,78 @@ modal.onclick = (e) => {
 function go(p) {
   modal.close();
   page = p;
-  tab = 0;
   render();
   window.scrollTo(0, 0);
 }
+const sections = [
+  ["inicio", "Início"], ["servicos", "Serviços"], ["portfolio", "Portfólio"],
+  ["equipe", "Equipe"], ["sobre", "Sobre"], ["contato", "Contato"],
+];
+function goSection(id) {
+  modal.close();
+  if (page !== "shop") go("shop");
+  const target = $(id);
+  if (!target) return;
+  const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  if (id === "inicio") window.scrollTo({top: 0, behavior});
+  else target.scrollIntoView({behavior, block: "start"});
+}
+function highlightSection() {
+  if (page !== "shop" || blocked || !ready) return;
+  let active = 0;
+  const distance = window.innerHeight * .32;
+  sections.forEach(([id], i) => {
+    if ($(id)?.getBoundingClientRect().top <= distance) active = i;
+  });
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2)
+    active = sections.length - 1;
+  document.querySelectorAll(".anchors button").forEach((b, i) => {
+    b.classList.toggle("here", i === active);
+    if (i === active) b.setAttribute("aria-current", "location");
+    else b.removeAttribute("aria-current");
+  });
+}
+let highlightFrame;
+function scheduleHighlight() {
+  if (!highlightFrame && window.requestAnimationFrame) {
+    highlightFrame = requestAnimationFrame(() => {
+      highlightFrame = null;
+      highlightSection();
+    });
+  }
+}
+window.addEventListener("scroll", scheduleHighlight, {passive:true});
+window.addEventListener("resize", scheduleHighlight);
+function siteMenu() {
+  pop("Barbearia", sections.map(([id, label]) =>
+    btn(label, "goSection('" + id + "')", "choice")
+  ).join("") + btn("Agendar horário", "start()", "gold wide", "cal"));
+}
 function nav() {
-  let links = [
-    ["shop", "home", "Barbearia"],
-    ["agenda", "cal", "Meus horários"],
-    ["saved", "save", "Favoritos"],
+  const links = [
+    ["shop", "home", "Barbearia"], ["agenda", "cal", "Meus horários"], ["saved", "save", "Favoritos"],
   ];
+  const quick = links.slice(1).map(([p, icon, label]) =>
+    ib(icon, label, "go('" + p + "')", page === p)
+  ).join("");
   $("head").innerHTML =
-    `<button class="logo" onclick="go('shop')"><img src="/barber/mark.png" alt="">WDM<span>Barber</span></button><nav>${links.map(([p, i, n]) => btn(n, "go('" + p + "')", page === p ? "on" : "", i)).join("")}</nav><div class="row userbar">${!live || live.owner ? btn("Painel", "go('admin')", page === "admin" ? "on" : "", "panel") : ""}${btn(data.user ? '<span class="account-name">' + esc(shortName(data.user.name)) + "</span>" : "Entrar", "login()", "border", "user")}</div>`;
+    `<button class="logo" onclick="go('shop')"><img src="/barber/mark.png" alt="">WDM<span>Barber</span></button>
+    <div class="anchors" role="navigation" aria-label="Seções da barbearia">${sections.map(([id, label]) =>
+      btn(label, "goSection('" + id + "')", id === "inicio" && page === "shop" ? "here" : "")
+    ).join("")}</div>
+    <nav aria-label="Minha conta">${links.map(([p, i, n]) =>
+      btn(n, "go('" + p + "')", page === p ? "on" : "", i)
+    ).join("")}</nav>
+    <div class="row userbar"><div class="quick">${quick}</div>
+    ${!live || live.owner ? btn("Painel", "go('admin')", page === "admin" ? "on panel-link" : "panel-link", "panel") : ""}
+    ${btn(data.user ? '<span class="account-name">' + esc(shortName(data.user.name)) + "</span>" : "Entrar", "login()", "border account", "user")}
+    ${btn(ic("menu")+'<span class="sr">Menu</span>', "siteMenu()", "mobile-menu")}</div>`;
 }
 function render() {
   if (!ready || blocked) return;
   if (live && !live.owner && page === "admin") page = "shop";
   nav();
+  app.classList.toggle("storefront", page === "shop");
   if (page === "admin") return dashboard();
   if (page === "shop") return shop();
   app.innerHTML =
@@ -254,17 +311,140 @@ function render() {
       ? `<h1>Meus horários</h1>${appointments(false)}${btn("Agendar horário", "start()", "gold", "cal")}`
       : `<h1>Favoritos</h1>${feed(F.filter((p) => p.saved))}`;
 }
-function shop() {
-  const now = new Date(),
-    open = now.getDay() !== 0 && now.getHours() >= 9 && now.getHours() < 19;
-  app.innerHTML = `<section class="cover"><div class="intro">${live ? "" : '<img src="seal.svg" alt="" class="seal">'}<div><h1>${esc(title())}</h1><div class="meta">${btn(ic("star", true) + " " + (data.reviews.reduce((s, r) => s + r[2], 0) / (data.reviews.length || 1)).toFixed(1).replace(".", ",") + " <span>(" + data.reviews.length + " avaliações)</span>", "reviews()", "rating")}<b>·</b><span>${ic("pin")} ${live ? esc(data.city) : "Salto, SP"}</span></div>${live ? '<div class="status">Consulte os horários disponíveis' : `<div class="status ${open ? "open" : ""}">${open ? "Aberto agora" : "Fechado"}<span class="hours">· Seg a sáb, 9h às 19h</span>`}</div></div></div><div class="cta">${btn("Agendar horário", "start()", "gold", "cal")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</div></section>
-<div class="tabs"><div class="scroll">${["Publicações", "Serviços", "Equipe", "Sobre"].map((n, i) => btn(n, "tab=" + i + ";shop()", tab === i ? "on" : "", ["grid", "cut", "team", "info"][i])).join("")}</div>${tab ? "" : `<div class="switch">${ib("grid", "Grade", "one=false;shop()", !one)}${ib("list", "Lista", "one=true;shop()", one)}</div>`}</div>
-${[() => feed(F), () => services(false), () => team(false), about][tab]()}`;
+const weekdays = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const activeStaff = () => P.map((p, i) => ({p, i})).filter(({p}) => p.active);
+function intervals(p) {
+  return p.pause && p.back ? [[p.start, p.pause], [p.back, p.end]] : [[p.start, p.end]];
 }
-function about() {
-  if (live)
-    return `<section class="box"><h2>${esc(title())}</h2><p>${esc(data.city)}</p><p>${esc(data.about)}</p>${btn("Ver avaliações", "reviews()", "border", "star")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</section>`;
-  return `<section class="box"><h2>Barbearia Imperial</h2><p>Cortes clássicos, degradês e barba na navalha em Salto, SP.</p><p>Segunda a sábado, das 9h às 19h. Domingo fechado.</p><div class="row">${btn("Ver avaliações", "reviews()", "border", "star")}${btn("WhatsApp", "whatsapp()", "border", "wa")}</div></section>`;
+function weeklyHours() {
+  return weekdays.map((_, day) => {
+    const ranges = activeStaff().filter(({p}) => p.days.includes(day))
+      .flatMap(({p}) => intervals(p)).filter(([a,b]) => a < b)
+      .sort(([a], [b]) => a.localeCompare(b));
+    const merged = [];
+    for (const [a,b] of ranges) {
+      const last = merged.at(-1);
+      if (!last || last[1] < a) merged.push([a,b]);
+      else if (b > last[1]) last[1] = b;
+    }
+    return merged;
+  });
+}
+const describeHours = (ranges) => ranges.map(([a,b]) => a + " às " + b).join(" · ");
+function todayHours() {
+  const now = new Date();
+  const day = now.getDay(), at = time(now.getHours()*60 + now.getMinutes());
+  const ranges = weeklyHours()[day];
+  const open = ranges.some(([a,b]) => a <= at && at < b);
+  return `<strong>${activeStaff().length ? '<i class="dot '+(open ? "is-open" : "")+'"></i>'+(open ? "Aberto agora" : "Fechado agora") : "Horários"}</strong>
+    <small>${ranges.length ? "Hoje, " + describeHours(ranges) : "Consulte os horários"}</small>`;
+}
+function ratingSummary() {
+  const n = data.reviews.length;
+  if (!n) return btn("Avaliar a barbearia", "reviews()", "stars", "star");
+  const avg = data.reviews.reduce((sum, r) => sum + r[2], 0) / n;
+  return btn(`<span aria-hidden="true">${Array.from({length:5}, (_,i) => ic("star", i < Math.round(avg))).join("")}</span>
+    <b>${avg.toFixed(1).replace(".", ",")}</b> <span>${n} ${n === 1 ? "avaliação" : "avaliações"}</span>`, "reviews()", "stars");
+}
+function displayName() {
+  const name = title().trim();
+  const words = name.split(/\s+/);
+  const divide = Math.max(1, Math.floor(words.length / 2));
+  return `<h1 class="${name.length > 24 ? "long" : ""}">${esc(words.slice(0,divide).join(" "))}${words.length > 1 ? ' <em>'+esc(words.slice(divide).join(" "))+'</em>' : ""}</h1>`;
+}
+const heading = (first, second) => `<h2 class="display">${first} <em>${second}</em></h2>`;
+const numberOf = (n, singular, plural) => n + " " + (n === 1 ? singular : plural);
+let showAll = false;
+function shop() {
+  const address = live ? data.city?.trim() : "Salto, SP";
+  const staff = activeStaff();
+  const intro = live ? data.about?.trim() : "Cortes clássicos, degradês e barba na navalha.";
+  const short = intro && intro.length <= 115 ? intro : "";
+  const place = address || "Fale com a barbearia";
+  const action = btn("Agendar horário", "start()", "gold", "cal");
+  const contact = btn("WhatsApp", "whatsapp()", "border", "wa");
+  const stripe = (icon, body, section, cls="") =>
+    `<button type="button" class="strip-link" onclick="goSection('${section}')">${ic(icon)}<span class="${cls}">${body}</span>${ic("arrow")}</button>`;
+  app.innerHTML = `
+    <section class="stage" id="inicio">
+      <div class="wrap stage-inner">
+        <div class="pitch">
+          ${ratingSummary()}
+          ${displayName()}
+          ${short ? '<p>'+esc(short)+'</p>' : ""}
+          <div class="cta">${action}${contact}</div>
+        </div>
+        ${live ? "" : '<img class="crest" src="/barber/seal.svg" alt="">'}
+      </div>
+    </section>
+    <div class="strip"><div class="wrap facts">
+      ${stripe("pin", "<strong>Localização</strong><small>"+esc(place)+"</small>", "contato")}
+      ${stripe("clock", todayHours(), "contato", "today-times")}
+      ${stripe("team", "<strong>Nossa equipe</strong><small>"+(staff.length ? numberOf(staff.length, "profissional", "profissionais") : "Conheça a barbearia")+"</small>", "equipe")}
+    </div></div>
+    <section class="wrap block service-block" id="servicos">
+      <div class="service-photo" aria-hidden="true"></div>
+      <div class="price-list">
+        ${heading("Nossos","serviços")}
+        ${S.map((s, i) => `<button type="button" class="price-row" onclick="start(${i})" aria-label="Agendar ${esc(s.name)}, ${s.min} minutos, ${money(s.price)}">
+          <span><strong>${esc(s.name)}</strong><small>${ic("clock")} ${s.min} min</small></span>
+          <i></i><b>${cash(s.price)}</b>${ic("arrow")}</button>`).join("") || "<p>Os serviços ainda não foram cadastrados.</p>"}
+      </div>
+    </section>
+    <section class="shade" id="portfolio"><div class="wrap block">
+      <div class="row between"><div>${heading("Nosso","portfólio")}</div>
+      <div class="switch">${ib("grid","Grade","layoutFeed(false)",!one)}${ib("list","Lista","layoutFeed(true)",one)}</div></div>
+      <div id="works">${portfolio()}</div>
+    </div></section>
+    <section class="wrap block crew" id="equipe">
+      ${heading("Nossa","equipe")}
+      <div class="crew-grid">${staff.map(({p,i}) => {
+        const initials = p.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join("");
+        const hours = describeHours(intervals(p));
+        return `<div class="barber-profile">
+          <div class="row"><span class="monogram">${esc(initials)}</span><div><h3>${esc(p.name)}</h3><p>${esc(p.role)}</p></div></div>
+          <p class="staff-days">${p.days.slice().sort((a,b) => (a || 7)-(b || 7)).map(k=>week[k]).join(" · ")}<br>${esc(hours)}</p>
+          ${btn("Agendar", "start(null,"+i+")", "border", "cal")}
+        </div>`;
+      }).join("") || "<p>A equipe está sendo cadastrada.</p>"}</div>
+    </section>
+    <section class="shade" id="sobre"><div class="wrap block story">
+      <div>${heading("A","barbearia")}
+        ${live ? (intro ? '<p>'+esc(intro)+'</p>' : '<p>'+esc(title())+'</p>') :
+          '<p>Na Barbearia Imperial, em Salto, você pode escolher um corte clássico, um degradê ou uma barba na navalha. Para mudar a cor, a equipe também oferece platinado.</p>'}
+        ${F.length ? '<p>Escolha um trabalho do portfólio como referência ao agendar seu horário.</p>' +
+          btn("Ver portfólio", "goSection('portfolio')", "textlink", "arrow") : ""}
+      </div><div class="voices">
+        <h3>Avaliações de clientes</h3>
+        ${data.reviews.slice(-3).reverse().map(([name,text,score]) => `<figure><blockquote>“${esc(text)}”</blockquote><figcaption>${esc(name)} <span aria-label="${score} de 5 estrelas">${"★".repeat(score)}</span></figcaption></figure>`).join("")}
+        ${btn(data.reviews.length ? "Ver avaliações e avaliar" : "Deixar uma avaliação", "reviews()", "textlink", "star")}
+      </div>
+    </div></section>
+    <section class="wrap block visit" id="contato">
+      <div>${heading("Horários e","contato")}
+        <p>${ic("pin")} ${esc(place)}</p>
+        ${data.wa ? '<p>'+ic("wa")+esc(data.wa)+'</p>' : ""}
+        <div class="cta">${action}${contact}</div>
+      </div>
+      <div class="opening">${staff.length ? weeklyHours().map((ranges,i) => `<div class="${i===new Date().getDay() ? "current-day" : ""}"><b>${weekdays[i]}</b><span>${esc(describeHours(ranges)) || "Fechado"}</span></div>`).join("") : "<p>Horários a confirmar com a barbearia.</p>"}</div>
+    </section>`;
+  scheduleHighlight();
+}
+function portfolio() {
+  return feed(showAll ? F : F.slice(0,6)) +
+    (!showAll && F.length>6 ? btn("Ver mais trabalhos", "expandFeed()", "border more") : "");
+}
+function expandFeed() {
+  showAll = true;
+  $("works").innerHTML = portfolio();
+}
+function layoutFeed(single) {
+  one = single;
+  $("works").innerHTML = portfolio();
+  app.querySelectorAll(".switch button").forEach((b, i) => {
+    b.classList.toggle("active", !!i === one);
+    b.setAttribute("aria-pressed", String(!!i === one));
+  });
 }
 function reviews() {
   pop(
@@ -298,8 +478,8 @@ const media = (p, full = false) =>
   p.video
     ? p.id === 1 && !full
       ? '<img src="1.webp" alt="Barba na navalha">'
-      : `<video src="${p.src}" ${full ? "controls autoplay" : 'muted preload="metadata"'} playsinline></video>`
-    : `<img src="${p.src}" alt="${esc(p.name)}">`;
+      : `<video src="${esc(p.src)}" ${full ? "controls autoplay" : 'muted preload="metadata"'} playsinline></video>`
+    : `<img loading="lazy" src="${esc(p.src)}" alt="${esc(p.name)}">`;
 function actions(p, detail = false) {
   return `<div class="actions"><button class="${p.liked ? "liked" : ""}" aria-label="Curtir" onclick="togglePost(${p.id},'liked',${detail})">${ic("heart", p.liked)} ${p.likes + (p.liked ? 1 : 0)}</button><button aria-label="Comentários" onclick="detailPost(${p.id},true)">${ic("chat")} ${p.comments.length}</button>${ib("save", "Salvar nos favoritos", "togglePost(" + p.id + ",'saved'," + detail + ")", !!p.saved)}</div>`;
 }
@@ -309,11 +489,11 @@ function feed(arr) {
   return arr.length
     ? `<section class="feed ${one ? "single" : ""}">${arr.map((p) => `<article><button class="photo" onclick="detailPost(${p.id})" aria-label="${esc(p.name)}">${media(p)}${p.video ? '<span class="play">' + ic("play", true) + "</span>" : ""}</button>${actions(p)}</article>${one ? '<div class="caption"><strong>' + esc(p.name) + "</strong>" + orderBtn(p) + "</div>" : ""}`).join("")}</section>`
     : "<p>Salve suas referências pelo ícone de favorito em cada publicação.</p>" +
-        btn("Ver publicações", "go('shop')", "border", "grid");
+        btn("Ver publicações", "goSection('portfolio')", "border", "grid");
 }
 function orderBtn(p) {
   return btn(
-    (p.s === 1 ? "Quero essa barba" : "Quero esse corte") +
+    (live ? esc(S[p.s].name) : p.s === 1 ? "Quero essa barba" : "Quero esse corte") +
       " · " +
       cash(S[p.s].price),
     "start(" + p.s + "," + p.p + "," + p.id + ")",
@@ -422,7 +602,6 @@ function listen() {
         resume = null;
         book = {};
         page = "shop";
-        tab = 0;
       }
       const restoring = first && u && modal.open && modal.querySelector("[name=senha]");
       if (restoring) completed(u);
@@ -577,7 +756,6 @@ async function leave(reenter = false) {
     book = {};
     modal.close();
     page = "shop";
-    tab = 0;
     useIdentity(null);
     if (reenter) login();
   } catch (e) {
@@ -931,7 +1109,7 @@ function settings() {
  <p>O pagamento é feito diretamente à WDM Apps. Após a confirmação, a WDM Apps libera o endereço exclusivo da barbearia.</p>
  <p>wdmapps.com.br/${live ? esc(live.slug) : "barber"}</p>
  <a class="border" href="/barber/WDM-Barber.png" download="WDM-Barber.png">Baixar logo WDM Barber</a></div>
- <form onsubmit="event.preventDefault();shopSave(this)">${live ? field("Barbearia", "shopName", data.name) + field("Cidade", "city", data.city, "text", "") + field("Sobre", "about", data.about, "text", "") : ""}
+ <form onsubmit="event.preventDefault();shopSave(this)">${live ? field("Barbearia", "shopName", data.name) + field("Cidade ou endereço completo", "city", data.city, "text", "") + field("Sobre", "about", data.about, "text", "") : ""}
  <label>WhatsApp da barbearia com DDI e DDD<input name="tel" type="tel" value="${esc(data.wa)}" pattern="[0-9]{10,15}" placeholder="5511999999999"></label>
  <button class="gold">${live ? "Salvar dados" : "Salvar número"}</button></form>`;
 }
@@ -1071,7 +1249,7 @@ function publishPost(f) {
       return sync(
         () => live.publish(item),
         () => {
-          go("shop");
+          goSection("portfolio");
           notice("Publicação adicionada");
         },
       );
@@ -1082,11 +1260,17 @@ function publishPost(f) {
       F.shift();
       return notice("Espaço local insuficiente. Use uma mídia menor.");
     }
-    go("shop");
+    goSection("portfolio");
     notice("Publicação adicionada");
   };
   r.readAsDataURL(file);
 }
+setInterval(() => {
+  if (page !== "shop" || blocked || !ready || document.hidden) return;
+  const today = app.querySelector(".today-times");
+  if (today) today.innerHTML = todayHours();
+  app.querySelectorAll(".opening > div").forEach((el, day) => el.classList.toggle("current-day", day === new Date().getDay()));
+}, 60000);
 if (live) {
   live.connect(refresh, unavailable, dateKey(new Date()));
   listen();
