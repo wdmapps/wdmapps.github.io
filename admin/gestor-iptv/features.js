@@ -42,7 +42,7 @@ function chat(c,p){
   if(!c||p?.reversed)return;
   const number=WDMPhone.digits(c.phone);
   if(number.length<10)return toast("WhatsApp inválido.");
-  const text=ledger.message(c,today(),fullMoney(p?.amount??c.amount),dateBR(p?.renewedTo||c.due),p);
+  const text=ledger.message(c,today(),dateBR(p?.renewedTo||c.due),p);
   window.open("https://wa.me/55"+number+"?text="+encodeURIComponent(text),"_blank","noopener,noreferrer");
 }
 function checkout(c){

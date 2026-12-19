@@ -95,11 +95,18 @@
     return clients.filter(c=>!c.suspended&&!c.paid&&Date.parse(c.due)>=start&&Date.parse(c.due)<end)
       .reduce((t,c)=>t+cents(c.amount),0)/100;
   }
-  function message(c,day,value,date,payment){
-    const prefix="Olá, "+(payment?.clientName||c.name)+"! ";
-    if(payment||c.paid)return prefix+"Recebemos seu pagamento de "+value+". Obrigado!"+(payment?.renewedTo?" Próximo vencimento: "+date+".":"");
-    if(c.due<day)return prefix+"A cobrança de "+value+" venceu em "+date+". Se já pagou, por favor desconsidere este lembrete.";
-    return prefix+"Sua mensalidade de "+value+(c.due===day?" vence hoje (":" vence em ")+date+(c.due===day?").":".");
+  function message(c,day,date,payment){
+    const hello="Olá, "+(payment?.clientName||c.name)+"! 😊\n\n";
+    if(payment||c.paid){
+      const confirmation=payment?.renewedTo
+        ?"Recebemos seu pagamento e sua assinatura da WDM IPTV foi renovada até "+date+"."
+        :"Recebemos seu pagamento. Obrigado por escolher a WDM IPTV!";
+      return hello+confirmation;
+    }
+    const reminder=c.due<day?"Seu plano da WDM IPTV foi até "+date+"."
+      :c.due===day?"Seu plano da WDM IPTV vai até hoje ("+date+")."
+      :"Seu plano da WDM IPTV vai até "+date+".";
+    return hello+reminder+" Se quiser renovar, é só me chamar por aqui!";
   }
   root.GestorLedger={check,cents,validate,next,details,remember,record,renew,reverse,totals,forecast,message};
 })(globalThis);

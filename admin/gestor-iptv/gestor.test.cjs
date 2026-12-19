@@ -34,10 +34,27 @@ test("previsão cumulativa, sem atrasados, pagos ou suspensos",()=>{
 test("não apaga os nomes de vendas anteriores",()=>{
   const d=fresh();d.payments=[{clientId:"a",serverId:"s"}];L.remember(d);d.clients=[];assert.equal(d.payments[0].clientName,"Teste");
 });
-test("mensagem varia conforme o vencimento ou recibo",()=>{
+test("WhatsApp convida a renovar sem cobrança e confirma pagamentos sem valores",()=>{
   const c=fresh().clients[0];
-  for(const [date,pattern] of [["2026-01-30",/vence em/],["2026-01-31",/vence hoje/],["2026-02-01",/venceu em/]])assert.match(L.message(c,date,"R$ 35","31/01"),pattern);
-  assert.match(L.message(c,day,"R$ 35","28/02",{renewedTo:"2026-02-28"}),/Recebemos.*28\/02/);
+  const check=text=>{
+    assert.match(text,/Olá, Teste!/);
+    assert.match(text,/WDM IPTV/);
+    assert.doesNotMatch(text,/R\$|35|cobrança|atraso|venceu|pix/i);
+  };
+  for(const [date,pattern] of [["2026-01-30",/vai até 31\/01/],["2026-01-31",/até hoje \(31\/01\)/],["2026-02-01",/foi até 31\/01/]]){
+    const text=L.message(c,date,"31/01");
+    check(text);
+    assert.match(text,/Se quiser renovar/);
+    assert.doesNotMatch(text,/pagamento|pagar|mensalidade/i);
+  }
+  const paid=L.message({...c,paid:true},day,"31/01");
+  const renewed=L.message(c,day,"28/02",{amount:35,renewedTo:"2026-02-28"});
+  for(const text of [paid,renewed]){
+    check(text);
+    assert.match(text,/Recebemos seu pagamento/);
+    assert.doesNotMatch(text,/Se quiser renovar/);
+  }
+  assert.match(renewed,/renovada até 28\/02/);
 });
 test("vencimento atrasado conta desde hoje, trata ano bissexto",()=>{
   assert.equal(L.next("2023-11-01","2024-01-31",1),"2024-02-29");assert.throws(()=>L.next(day,day,0));
@@ -110,6 +127,7 @@ test("integra as seis telas, gravação confirmada, rollback, recibo e WhatsApp 
   run('receipt(data.payments[0])');assert.match(modal.innerHTML,/Recibo de pagamento/);
   run('chat({...data.clients[0],phone:"5511999999999"},data.payments[0])');
   assert.match(notifications[0],/Recebemos/);
+  assert.doesNotMatch(notifications[0],/R\$|35,00/);
   await run('handleSpecialForm("reverse",data.payments[0].id,{reason:"teste"})');
   assert.equal(ctx.saved.servers[0].balance,5);
 });
