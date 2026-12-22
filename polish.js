@@ -13,7 +13,6 @@
     jornada: {title:'Nova Jornada | WDM Apps',label:'Nova Jornada',url:'https://wdmapps.com.br/jornada/',icon:'jornada',mode:'iframe',description:'Calculadora de adequação de jornada de trabalho e horários semanais.'},
     sheets: {title:'WDM Planilhas',label:'Planilhas',url:'https://wdmapps.com.br/office/?app=sheets',icon:'sheets',mode:'iframe'},
     leitor: original.leitor,
-    everycine: original.everycine,
     iptv: original.iptv,
     jogos: original.jogos,
     encontrapet: {...original.encontrapet, mode:'showcase', image:'assets/encontrapet-portfolio.webp', badge:'APLICATIVO ANDROID', meta:['Pets','Comunidade','Google Play']},
