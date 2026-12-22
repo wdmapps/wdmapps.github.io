@@ -96,17 +96,25 @@
       .reduce((t,c)=>t+cents(c.amount),0)/100;
   }
   function message(c,day,date,payment){
-    const hello="Olá, "+(payment?.clientName||c.name)+"! 😊\n\n";
+    const first=(payment?.clientName||c.name||"").trim().split(/\s+/)[0];
+    const name=first===first.toUpperCase()||first===first.toLowerCase()
+      ?first.charAt(0).toUpperCase()+first.slice(1).toLowerCase():first;
+    const hello=name?"Oi, "+name+"!":"Oi!";
+    // Símbolos de um único código UTF-16 para o link do WhatsApp.
     if(payment||c.paid){
       const confirmation=payment?.renewedTo
-        ?"Recebemos seu pagamento e sua assinatura da WDM IPTV foi renovada até "+date+"."
-        :"Recebemos seu pagamento. Obrigado por escolher a WDM IPTV!";
-      return hello+confirmation;
+        ?"Recebemos seu pagamento e renovamos seu plano da WDM IPTV até "+date+".\n\nObrigado por continuar com a gente! Aproveite a programação!"
+        :"Recebemos seu pagamento. Obrigado por escolher a WDM IPTV!\n\nSe tiver alguma dúvida, é só me chamar por aqui.";
+      return hello+" \u2705\n\n"+confirmation;
     }
-    const reminder=c.due<day?"Seu plano da WDM IPTV foi até "+date+"."
-      :c.due===day?"Seu plano da WDM IPTV vai até hoje ("+date+")."
-      :"Seu plano da WDM IPTV vai até "+date+".";
-    return hello+reminder+" Se quiser renovar, é só me chamar por aqui!";
+    const greeting=hello+" Tudo bem? \u2728\n\n";
+    if(c.due<day){
+      return greeting+"Seu plano da WDM IPTV venceu em "+date+".\n\nQuer voltar a assistir à sua programação favorita? É só me responder por aqui que eu te ajudo a renovar!";
+    }
+    if(c.due===day){
+      return greeting+"Seu plano da WDM IPTV vence hoje ("+date+").\n\nQuer renovar agora pra continuar assistindo sem pausa? Posso te ajudar por aqui!";
+    }
+    return greeting+"Passando pra lembrar que seu plano da WDM IPTV vence em "+date+".\n\nQuer renovar com antecedência? É só me responder por aqui que eu te ajudo!";
   }
   root.GestorLedger={check,cents,validate,next,details,remember,record,renew,reverse,totals,forecast,message};
 })(globalThis);
