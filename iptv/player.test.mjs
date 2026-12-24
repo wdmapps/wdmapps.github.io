@@ -232,3 +232,49 @@ test('Canais: a conferência manual substitui a anterior mesmo com respostas for
       'const first=init(true);await init(true);release();await first;})()');
     assert.equal(panel.run('todosCanais[0].stream_id'),20);
 });
+
+test('Assistir mais tarde separa filme e série com o mesmo ID e abre a ficha sem tocar', async()=>{
+    const local=storage({...account,chosen_stream_id:'22',chosen_serie_id:'22'});
+    const data={get_vod_info:{info:{name:'Filme A',movie_image:'https://example.org/a.jpg'}},
+        get_series_info:{info:{name:'Série B'},episodes:[{id:12}]},get_vod_streams:[{name:'Filme A',stream_id:22}]};
+    const film=await page('ver_filme',data,local);
+    await film.ids.saveLater.click();
+    assert.equal(film.ids['movie-player'].src,undefined);
+    assert.match(film.ids.saveLater.textContent,/Salvo/);
+    const series=await page('ver_serie',data,local);
+    await series.ids.saveLater.click();
+    const home=await page('painel',data,local);
+    assert.equal(home.ids.laterCount.textContent,'2');
+    assert.equal(home.ids.laterShelf.hidden,false);
+    assert.equal(home.run('Wdm.history().length'),0);
+    await home.ids.laterList.children[0].children[0].click();
+    assert.equal(home.location.href,'ver_serie.html');
+    await home.ids.laterList.children[0].children[1].click();
+    assert.equal(home.ids.laterCount.textContent,'1');
+    await home.ids.laterList.children[0].children[0].click();
+    assert.equal(home.location.href,'ver_filme.html');
+    const again=await page('ver_filme',data,local);
+    assert.match(again.ids.saveLater.textContent,/Salvo/);
+    await again.ids.saveLater.click();
+    assert.equal((await page('painel',data,local)).ids.laterShelf.hidden,true);
+});
+test('Assistir mais tarde separa as contas e não altera favoritos ou histórico',async()=>{
+    const local=storage({...account,chosen_stream_id:'17',favoritos:'[1]'});
+    const data={get_vod_info:{info:{name:'Teste'}}, get_vod_streams:[{stream_id:'17'}]};
+    const film=await page('ver_filme',data,local);
+    await film.ids.saveLater.click();
+    assert.equal(local.getItem('favoritos'),'[1]');
+    assert.equal(film.run('Wdm.history().length'),0);
+    local.setItem('username','outro');
+    assert.equal((await page('painel',data,local)).ids.laterShelf.hidden,true);
+    local.setItem('username','demo');
+    assert.equal((await page('painel',data,local)).ids.laterCount.textContent,'1');
+});
+test('Assistir mais tarde avisa se não conseguiu salvar',async()=>{
+    const local=storage({...account,chosen_stream_id:'17'});
+    const film=await page('ver_filme',{get_vod_info:{info:{name:'Filme'}}},local);
+    local.setItem=()=>{throw Error('sem espaço')};
+    await film.ids.saveLater.click();
+    assert.match(film.ids.laterNotice.textContent,/armazenamento/);
+    assert.doesNotMatch(film.ids.saveLater.textContent,/Salvo/);
+});

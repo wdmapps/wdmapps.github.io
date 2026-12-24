@@ -79,6 +79,7 @@
         const year = info.year || String(info.releasedate || info.releaseDate || '').match(/\b(?:19|20)\d{2}\b/)?.[0];
         const duration = info.duration || (Number(info.duration_secs) > 0 && Math.round(info.duration_secs/60)+' min') ||
             (Number(info.episode_run_time)>0 && info.episode_run_time+' min/ep');
+        if (typeof WatchLater !== "undefined") WatchLater.bind({kind,id,title:$('title').textContent,year,image});
         const age = info.age_rating || info.certification || info.mpaa_rating || info.age;
         const stars = Number(info.rating) || (Number(info.rating_5based) * 2);
         for (const value of [year,info.genre,duration,age && 'Classificação '+age,

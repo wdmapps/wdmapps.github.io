@@ -123,3 +123,37 @@ button.vod-item { background:#10233c; color:#fff; text-align:left; }
     .menu-wrapper .connection-tools a { white-space:nowrap; }
     .recents-container { padding-top:24px; }
 }
+
+/* Assistir mais tarde */
+#saveLater[aria-pressed="true"] { color:#9df5e3; background:#0c343a; border-color:#2c8579; }
+#laterNotice { position:relative; margin:10px 0; font-size:.86rem; color:#a4dae9; }
+#laterNotice:empty { display:none; }
+.app #laterNotice { margin:6px 4%; }
+.wd-later { padding-top:20px; min-width:0; }
+#laterCount { font-size:.85rem; color:#90d5ff; margin-left:6px; }
+#laterList {
+    display:flex; gap:14px; padding:16px 5px; overflow-x:auto;
+    scroll-snap-type:x proximity; scrollbar-color:#315377 transparent; scrollbar-width:thin;
+}
+.wd-later-card {
+    position:relative; flex:0 0 min(305px,80vw); scroll-snap-align:start;
+    background:linear-gradient(115deg,#112e50,#0b192d); border-radius:15px; border:1px solid #294d72;
+}
+.wd-later-card:focus-within,.wd-later-card:hover { border-color:#58c4ff; }
+.wd-later-open {
+    display:flex; gap:14px; width:100%; align-items:center; border:0; border-radius:14px;
+    background:transparent; color:white; cursor:pointer; text-align:left; padding-right:38px;
+}
+.wd-later-cover {
+    position:relative; width:74px; height:110px; flex-shrink:0; border-radius:14px 0 0 14px;
+    overflow:hidden; display:grid; place-items:center; color:#bddcff; background:#123862;
+}
+.wd-later-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.wd-later-meta { display:grid; gap:7px; min-width:0; font-size:.96rem; overflow-wrap:anywhere; }
+.wd-later-meta strong { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.wd-later-meta span { color:#8ad5ff; font-size:.8rem; }
+.wd-later-remove {
+    position:absolute; top:4px; right:4px; width:36px; height:36px;
+    border:0; background:transparent; color:#c4d9ed; font-size:1.35rem; border-radius:50%; cursor:pointer;
+}
+.wd-later-remove:hover,.wd-later-remove:focus-visible { color:white; background:#723040; }

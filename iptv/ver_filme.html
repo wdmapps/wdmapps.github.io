@@ -38,7 +38,7 @@
 
         @media (max-width: 768px) { .container { flex-direction: column; } .poster-box { width: 100%; max-width: 300px; margin: 0 auto; } body { padding: 20px; } }
     </style>
-    <link rel="stylesheet" href="player-ui.css?v=wdm24">
+    <link rel="stylesheet" href="player-ui.css?v=later26">
 </head>
 <body>
 
@@ -60,7 +60,9 @@
                 <button class="wd-btn primary" id="resume" hidden></button>
                 <button class="wd-btn" id="retry" onclick="location.reload()" hidden>Tentar novamente</button>
                 <button class="wd-btn primary" id="start" hidden>▶ Assistir</button>
+                <button class="wd-btn" id="saveLater" aria-pressed="false" hidden>＋ Assistir mais tarde</button>
             </div>
+            <p id="laterNotice" role="status"></p>
         </div>
     </div>
 
@@ -73,6 +75,7 @@
     <script src="config.js?v=3"></script>
     <script src="api.js?v=wdm24"></script>
     <script src="player-ui.js?v=wdm24"></script>
-    <script src="watch.js?v=wdm24"></script>
+    <script src="later.js?v=later26"></script>
+    <script src="watch.js?v=later26"></script>
 </body>
 </html>
