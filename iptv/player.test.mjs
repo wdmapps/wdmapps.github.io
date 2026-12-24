@@ -169,3 +169,66 @@ test('Favoritos continuam disponíveis na busca sem acentos',async()=>{
     await cards[0].children[0].click();
     assert.equal(film.run('JSON.parse(localStorage.getItem("wdm_favorites_v1:"+JSON.stringify(["playnow","demo","0","filmes.html"])))[0].stream_id'),20);
 });
+
+test('Canais: 982 na consulta geral, 1.100 após conferir categorias parcialmente preenchidas',async()=>{
+    const all=Array.from({length:1100},(_,i)=>({stream_id:i+1,category_id:1+i%5,name:'Canal '+(i+1)}));
+    const data={
+        get_live_categories:Array.from({length:5},(_,i)=>({category_id:i+1,category_name:'Grupo '+(i+1)})),
+        get_live_streams:q=>q.has('category_id') ? all.filter(c=>c.category_id===Number(q.get('category_id'))) : all.slice(0,982)
+    };
+    const list=await page('canais',data);
+    assert.equal(list.run('todosCanais.length'),1100);
+    assert.equal(list.run('categorias.every(c=>c.count===220)'),true);
+    list.ids.search.value='Canal 1100';
+    list.run('buscar()');
+    assert.equal(list.ids.grid.children[0].children[0].children.length,1);
+});
+test('Canais: mesmo ID em dois grupos aparece nos dois e uma só vez em Todos',async()=>{
+    const a={name:'A',stream_id:8,category_id:1};
+    const b={...a,category_id:2};
+    const list=await page('canais',{
+        get_live_categories:[{category_id:1,category_name:'Grupo'},{category_id:2,category_name:'Adultos'}],
+        get_live_streams:q=>q.get('category_id')==='2'?[b]:[a]
+    });
+    assert.equal(list.run('todosCanais.length'),1);
+    assert.equal(list.run('categorias.find(c=>c.category_name==="Adultos").count'),1);
+    list.run('selectCat("2")');
+    assert.equal(list.ids.grid.children[0].children[0].children.length,1);
+});
+
+test('Canais: falha em uma categoria não apaga a lista nem passa como verificada',async()=>{
+    const panel=await page('canais',{
+        get_live_categories:[{category_id:'1',category_name:'Notícias'},{category_id:2,category_name:'Adultos'}],
+        get_live_streams:q=>q.get('category_id')==='2'?{error:'indisponível'}:[{stream_id:30,category_id:1,name:'Canal 30'}]
+    });
+    assert.equal(panel.run('todosCanais.length'),1);
+    assert.match(panel.run('catalogStatus.textContent'),/parcial/);
+    assert.match(panel.ids.channelStats.textContent,/conferir: Adultos/);
+});
+
+test('Canais: categoria vazia, canal em vários grupos, item inválido e mesma conta em todas as consultas',async()=>{
+    const requests=[];
+    const panel=await page('canais',{
+        get_live_categories:[{category_id:4},{category_id:5},{category_id:6,category_name:'Vazia'}],
+        get_live_streams:q=>{
+            requests.push(q);
+            return q.has('category_id')?[]:[{stream_id:'31',category_ids:[4,5],name:'Canal 31'},null];
+        }
+    });
+    assert.equal(panel.run('todosCanais.length'),1);
+    assert.equal(panel.run('categorias.filter(c=>c.count===1).length'),2);
+    assert.match(panel.ids.channelStats.textContent,/Sem canais retornados: Vazia/);
+    assert.match(panel.ids.channelStats.textContent,/inválido/);
+    assert.equal(requests.length,4);
+    assert.ok(requests.every(q=>q.get('server')==='0'&&q.get('username')==='demo'&&!q.has('limit')));
+});
+
+test('Canais: a conferência manual substitui a anterior mesmo com respostas fora de ordem',async()=>{
+    const panel=await page('canais');
+    await panel.run('(async()=>{'+
+      'let release; const delayed = new Promise(resolve=>{release=resolve});'+
+      'let runs=0; fetch=async url=>{if(url.includes("get_live_categories"))return {ok:true,json:async()=>[]};'+
+      'runs++;const old=runs===1;if(old)await delayed;return {ok:true,json:async()=>[{stream_id:old?10:20,name:"Teste"}]}};'+
+      'const first=init(true);await init(true);release();await first;})()');
+    assert.equal(panel.run('todosCanais[0].stream_id'),20);
+});

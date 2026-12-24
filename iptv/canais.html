@@ -55,6 +55,9 @@
         .fav-star:hover { opacity: 1; }
 
         @media (max-width: 768px) { .sidebar { width: 40%; min-width: 200px; } .top h1 { font-size: 1rem; } .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
+        #channelReport { color:#bed6eb; padding:3px 10px 8px; font-size:.78rem; line-height:1.45; }
+        #channelReport summary { cursor:pointer; color:#8fd3ff; }
+        #channelStats { margin-top:4px; max-height:15vh; overflow:auto; }
     </style>
     <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
@@ -74,12 +77,16 @@
             <div class="sidebar">
                 <div class="search-box">
                     <input type="text" id="search" placeholder="Buscar canal..." oninput="buscar()">
-                    <button class="refresh-btn" title="Recarregar" onclick="recarregar()">⟳</button>
+                    <button class="refresh-btn" title="Conferir todas as categorias" aria-label="Conferir todas as categorias" onclick="recarregar()">⟳</button>
                 </div>
                 <div class="menu-nav">
                     <button onclick="renderizarEspecial('recentes')">Recentes</button>
                     <button onclick="renderizarEspecial('favoritos')">Favoritos</button>
                 </div>
+                <details id="channelReport" hidden>
+                    <summary>Conferência da lista</summary>
+                    <p id="channelStats"></p>
+                </details>
                 <div class="list-area" id="cats"></div>
             </div>
 
@@ -96,27 +103,28 @@
         let todosCanais = [], categorias = [], catAtiva = 'todos';
 
 
-        let catalogRequest = 0;
-        let catalogReady = false;
         let catalogStatus = null;
         function catalogMessage(message) {
             if (!catalogStatus) {
                 catalogStatus = document.createElement("p");
                 catalogStatus.setAttribute("role","status");
                 catalogStatus.style.cssText = "padding:8px;color:#94a3b8;font-size:13px;";
-                document.getElementById("cats").before(catalogStatus);
+                document.getElementById("channelReport").before(catalogStatus);
             }
             catalogStatus.textContent = message;
         }
         function init(force = false) {
-            return updateCatalog("get_live_categories","get_live_streams","stream_id", (result, sameItems) => {
+            return updateLiveChannels(force, result => {
                 todosCanais = result.items;
                 categorias = result.categories;
-                catalogReady = true;
                 if (categorias.length && !categorias.some(c => String(c.category_id) === catAtiva)) catAtiva = "todos";
+                const menu = document.getElementById('cats');
+                const top = menu.scrollTop, left = menu.scrollLeft;
                 renderizarMenuPadrao();
-                if (!sameItems && !window.wdmRecentes) buscar();
-            }, force);
+                menu.scrollTop = top;
+                menu.scrollLeft = left;
+                if (!window.wdmRecentes) buscar(true);
+            });
         }
         function recarregar(){ init(true); }
         function renderizarMenuPadrao() {
@@ -141,7 +149,7 @@
             document.getElementById("search").value="";
             document.querySelectorAll(".cat-head").forEach(h=>h.classList.remove("ativo"));
             el?.classList.add("ativo");
-            renderizar(id==="todos"?todosCanais:todosCanais.filter(item=>String(item.category_id??"")===id));
+            renderizar(id==="todos"?todosCanais:todosCanais.filter(item=>belongsToChannelGroup(item,id)));
         }
 
         function renderizarEspecial(tipo) {
@@ -151,8 +159,9 @@
             renderizar(Wdm.read(tipo, []));
         }
     </script>
-    <script src="catalog-cache.js?v=wdm24"></script>
-    <script src="catalog-full.js?v=wdm24"></script>
+    <script src="catalog-cache.js?v=live25"></script>
+    <script src="live-catalog.js?v=live25"></script>
+    <script src="catalog-full.js?v=live25"></script>
     <script>document.addEventListener('DOMContentLoaded', () => init(), {once:true});</script>
 </body>
 </html>

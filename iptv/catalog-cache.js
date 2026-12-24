@@ -13,10 +13,10 @@ async function catalogCache(section, payload) {
         if (payload) {
             const keep = (row,fields) => Object.fromEntries(fields.filter(k => row[k] != null).map(k => [k,row[k]]));
             const items = payload.items.map(row => keep(row, [
-                'category_id','name','year','stream_id','series_id','cover','stream_icon','container_extension'
+                'category_id','category_ids','name','year','stream_id','series_id','cover','stream_icon','container_extension'
             ]));
             const categories = payload.categories.map(row => keep(row,['category_id','category_name','count']));
-            db.transaction('catalogs','readwrite').objectStore('catalogs').put({scope,at:Date.now(),items,categories},key);
+            db.transaction('catalogs','readwrite').objectStore('catalogs').put({scope,at:Date.now(),items,categories,summary:payload.summary},key);
             return;
         }
         const saved = await new Promise((resolve,reject) => {

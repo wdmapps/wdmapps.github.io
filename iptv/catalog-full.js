@@ -321,7 +321,15 @@
             });
         }
 
-        window.renderizar = function renderizarCompleto(lista) {
+        window.renderizar = function renderizarCompleto(lista, preserve = false) {
+            if (preserve && favoritesMode) return;
+            if (preserve && shown && lista.length >= shown &&
+                current.slice(0,shown).every((item,index) => item === lista[index])) {
+                current = lista;
+                updateProgress();
+                if (shown < current.length && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 700) appendNext();
+                return;
+            }
             generation++;
             const localGeneration = generation;
             if (favoritesMode) {
@@ -346,9 +354,9 @@
 
         // Retira também o corte da busca dos canais (antes limitava a 300).
         if (page === 'canais.html') {
-            window.buscar = function buscarCatalogoCompleto() {
+            window.buscar = function buscarCatalogoCompleto(preserve = false) {
                 const q = normalizeSearch(document.getElementById('search').value);
-                window.renderizar((window.wdmRecentes ? Wdm.read('recentes',[]) : todosCanais).filter(ch => normalizeSearch(ch.name).includes(q) && (q || window.wdmRecentes || String(catAtiva) === 'todos' || String(ch.category_id??'') === String(catAtiva))));
+                window.renderizar((window.wdmRecentes ? Wdm.read('recentes',[]) : todosCanais).filter(ch => normalizeSearch(ch.name).includes(q) && (q || window.wdmRecentes || belongsToChannelGroup(ch,catAtiva))), preserve);
             };
         } else if (page === 'filmes.html') {
             window.buscar = function buscarCatalogoCompleto() {
