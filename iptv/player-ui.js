@@ -91,19 +91,76 @@ const Wdm = (() => {
     }
     const shelf = document.getElementById('watchList');
     if (shelf) {
-        const renderShelf = () => {
-            const items = history().slice(0,8);
+        const feedback = document.getElementById('watchFeedback');
+        const notice = document.getElementById('watchNotice');
+        const undo = document.getElementById('watchUndo');
+        let timer;
+        function clearNotice() {
+            clearTimeout(timer);
+            feedback.hidden = true;
+            undo.hidden = true;
+            undo.onclick = null;
+            notice.textContent = '';
+        }
+        function inform(text, restore) {
+            clearNotice();
+            feedback.hidden = false;
+            notice.textContent = text;
+            undo.hidden = !restore;
+            if (restore) {
+                undo.onclick = restore;
+                undo.focus?.({preventScroll:true});
+            }
+            timer = setTimeout(clearNotice, 10000);
+        }
+        // O X afeta somente a faixa. Se voltar a assistir, o próximo
+        // progresso gravado por remember() substitui a marca de remoção.
+        function setHidden(item, hidden) {
+            const rows = history();
+            const row = rows.find(r => r.kind === item.kind && r.id === item.id);
+            if (!row || Boolean(row.hidden) === hidden) {
+                clearNotice();
+                renderShelf();
+                return;
+            }
+            if (hidden) row.hidden = true;
+            else delete row.hidden;
+            try { localStorage.setItem(historyKey, JSON.stringify(rows)); }
+            catch {
+                inform('Não foi possível atualizar Continuar assistindo neste navegador.');
+                return;
+            }
+            renderShelf();
+            if (hidden) inform('“' + row.title + '” saiu de Continuar assistindo.', () => setHidden(item,false));
+            else inform('“' + row.title + '” voltou à lista.');
+        }
+        function renderShelf() {
+            const items = history().filter(item => !item.hidden).slice(0,8);
             shelf.parentElement.hidden = !items.length;
+            const left = shelf.scrollLeft;
             shelf.replaceChildren();
             for (const item of items) {
+                const card = el('div','wd-continue-card');
                 const button = el('button','wd-continue');
+                button.type = 'button';
+                button.title = item.title;
                 button.append(el('strong','',item.title),el('span','',(item.episode || 'Filme') + ' · ' + clock(item.time)));
                 button.onclick = () => open(item.kind,item.id);
-                shelf.append(button);
+                const remove = el('button','wd-continue-remove','×');
+                remove.type = 'button';
+                remove.title = 'Remover de Continuar assistindo';
+                remove.setAttribute('aria-label','Remover ' + item.title + ' de Continuar assistindo');
+                remove.onclick = () => setHidden(item,true);
+                card.append(button,remove);
+                shelf.append(card);
             }
-        };
+            shelf.scrollLeft = left;
+        }
         renderShelf();
         window.addEventListener('pageshow', renderShelf);
+        window.addEventListener('storage', event => {
+            if (event.key === historyKey || event.key === null) renderShelf();
+        });
     }
     return {scope,read,save,el,history,remember,open,clock,dateLabel};
 })();

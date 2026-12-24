@@ -113,7 +113,7 @@
             .glass-btn { padding: 32px 20px; }
         }
     </style>
-    <link rel="stylesheet" href="player-ui.css?v=later26">
+    <link rel="stylesheet" href="player-ui.css?v=continue27">
 </head>
 <body>
 
@@ -158,6 +158,10 @@
             <h2>Continuar assistindo</h2>
             <div id="watchList"></div>
         </section>
+        <div class="wd-watch-feedback" id="watchFeedback" hidden>
+            <span id="watchNotice" role="status"></span>
+            <button type="button" class="wd-btn" id="watchUndo" hidden>Desfazer</button>
+        </div>
         <section class="watch-shelf wd-later" id="laterShelf" hidden aria-labelledby="laterHeading">
             <h2 id="laterHeading">Assistir mais tarde <span id="laterCount"></span></h2>
             <div id="laterList"></div>
@@ -177,7 +181,7 @@
 
     <script src="config.js?v=3"></script>
     <script src="api.js?v=wdm24"></script>
-    <script src="player-ui.js?v=wdm24"></script>
+    <script src="player-ui.js?v=continue27"></script>
     <script src="later.js?v=later26"></script>
     <script>
         if (precisaLogin()) location.replace("player.html");

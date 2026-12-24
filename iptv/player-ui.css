@@ -44,7 +44,18 @@
 .watch-shelf { padding:10px 4% 0; }
 .watch-shelf h2 { font-size:1.25rem; }
 #watchList { overflow:auto; padding:16px 4px; }
-.wd-continue { display:grid; gap:8px; min-width:210px; max-width:280px; flex:0 0 245px; text-align:left; }
+.wd-continue-card { position:relative; flex:0 0 min(270px,80vw); min-width:0; }
+.wd-continue { display:grid; gap:8px; width:100%; padding-right:50px; text-align:left; }
+.wd-continue-remove {
+    position:absolute; top:5px; right:5px; width:40px; height:40px;
+    border:0; background:transparent; color:#c4d9ed; font-size:1.4rem; border-radius:50%; cursor:pointer;
+}
+.wd-continue-remove:hover,.wd-continue-remove:focus-visible { color:white; background:#723040; }
+.wd-watch-feedback {
+    display:flex; align-items:center; gap:12px; margin:6px 4%; font-size:.9rem;
+    color:#c9e5ff; overflow-wrap:anywhere;
+}
+#watchUndo { padding:9px 14px; font-size:.87rem; }
 .wd-continue span { font-size:.83rem; color:#90d5ff; }
 .wd-continue strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 button.vod-item { background:#10233c; color:#fff; text-align:left; }

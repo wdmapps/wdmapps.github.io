@@ -299,3 +299,57 @@ test('A vitrine não volta aos últimos adicionados quando a consulta falha',asy
         assert.equal(panel.ids.carouselTrack.children.length,0);
     }
 });
+
+test('Continuar assistindo: X remove só o filme, preserva a série, o progresso e as demais listas',async()=>{
+    const local=storage({...account,chosen_stream_id:'31',favoritos:'[31]'});
+    const page1=await page('painel',{},local);
+    page1.run('Wdm.remember({id:"31",kind:"series",title:"Série",episode:"T1 Ep2",time:20})');
+    page1.run('Wdm.remember({id:"31",kind:"movie",title:"Filme",time:810})');
+    const film=await page('ver_filme',{get_vod_info:{info:{name:'Filme'}}},local);
+    await film.ids.saveLater.click();
+    const panel=await page('painel',{},local);
+    const shelf=panel.ids.watchList;
+    assert.equal(shelf.children.length,2);
+    await shelf.children[0].children[1].click();
+    assert.equal(panel.location.href,undefined);
+    assert.equal(shelf.children.length,1);
+    assert.equal(shelf.children[0].children[0].children[0].textContent,'Série');
+    const reload=await page('painel',{},local);
+    assert.equal(reload.ids.watchList.children.length,1);
+    assert.equal(reload.ids.laterCount.textContent,'1');
+    assert.equal(local.getItem('favoritos'),'[31]');
+    const details=await page('ver_filme',{get_vod_info:{info:{name:'Filme'}}},local);
+    assert.match(details.ids.resume.textContent,/00:13:30/);
+    await panel.ids.watchUndo.click();
+    assert.equal(shelf.children.length,2);
+    await shelf.children[0].children[0].click();
+    assert.equal(panel.location.href,'ver_filme.html');
+});
+test('Último item: desfazer continua acessível, expira e assistir novamente restaura o título',async()=>{
+    const local=storage({...account});
+    const start=await page('painel',{},local);
+    start.run('Wdm.remember({id:"1",kind:"movie",title:"Único",time:77})');
+    const {ids,timers,run}=await page('painel',{},local);
+    await ids.watchList.children[0].children[1].click();
+    assert.equal(ids.watchList.parentElement.hidden,true);
+    assert.equal(ids.watchFeedback.hidden,false);
+    assert.equal(ids.watchUndo.hidden,false);
+    await ids.watchUndo.click();
+    assert.equal(ids.watchList.parentElement.hidden,false);
+    await ids.watchList.children[0].children[1].click();
+    timers[10000]();
+    assert.equal(ids.watchFeedback.hidden,true);
+    run('Wdm.remember({id:"1",kind:"movie",title:"Único",time:89})');
+    assert.equal((await page('painel',{},local)).ids.watchList.children.length,1);
+});
+test('Falha de gravação não remove título nem apresenta confirmação enganosa',async()=>{
+    const local=storage({...account});
+    const first=await page('painel',{},local);
+    first.run('Wdm.remember({id:"1",kind:"series",title:"Série",time:88})');
+    const panel=await page('painel',{},local);
+    local.setItem=()=>{throw new Error('cheio')};
+    await panel.ids.watchList.children[0].children[1].click();
+    assert.match(panel.ids.watchNotice.textContent,/Não foi possível/);
+    assert.equal(panel.ids.watchList.children.length,1);
+    assert.equal(panel.ids.watchUndo.hidden,true);
+});
