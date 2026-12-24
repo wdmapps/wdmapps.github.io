@@ -129,3 +129,56 @@ test('Catálogo progressivo não repete a consulta completa no proxy', async () 
         assert.equal(calls[0].searchParams.has('counts'), false);
     }
 });
+
+test('Vitrine filtra antes de limitar, mantém o servidor e não muda o catálogo normal', async()=>{
+    const categories = [{category_id:1,category_name:'Adultos +18'}, {category_id:2,category_name:'Filmes | Comédia'}];
+    const films = [
+        ...Array.from({length:40},(_,i)=>({stream_id:300+i,category_id:1,name:'Restrito',year:'2026'})),
+        ...Array.from({length:20},(_,i)=>({stream_id:i+1,category_id:2,name:'Título '+i,year:2026,is_adult:'0',stream_icon:'http://pnow.space/a.jpg'})),
+        {stream_id:222,name:'Antigo',year:2023,category_id:2,added:'1798100000'}
+    ];
+    const calls=[];
+    globalThis.fetch = async value=>{
+        const url = new URL(value);
+        calls.push(url);
+        return response(url.searchParams.get('action')==='get_vod_categories'?categories:films);
+    };
+    const path='/mcp?username=test&password=test&server=1&action=';
+    const res=await (await request(path+'wdm_releases_2026')).json();
+    assert.equal(res.shelf,'releases-2026');
+    assert.equal(res.items.length,15);
+    assert.ok(res.items.every(i=>i.name.startsWith('Título') && i.year===2026 && i.stream_icon==='https://proxy.example/m/1/a.jpg'));
+    assert.ok(calls.every(url=>url.hostname==='pnow.space'));
+    assert.equal((await (await request(path+'get_vod_streams')).json()).length,films.length);
+});
+test('Vitrine prioriza a categoria de 2026, ordena por estreia e ignora conteúdo restrito ou incerto',async()=>{
+    const {releases2026}=await import('./releases.ts');
+    const groups=[
+        {category_id:1,category_name:'Lançamentos 2026'},
+        {category_id:2,category_name:'Adultos Only Fans'},
+        {category_id:3,category_name:'Filmes',parent_id:2},
+        {category_id:4,category_name:'Filmes'}
+    ];
+    const variants=[
+        {name:'Cinema A',release_date:'2026-01-30'}, {name:'Cinema B',releasedate:'15/11/2026'},
+        {name:'Cinema C'}, {name:'Restrito',is_adult:1}, {age_rating:'18'}, {category_id:3},
+        {category_ids:[1,2]}, {category_id:90}, {name:'Antigo (2025)'}, {year:'2025'},
+        {name:'Futuro',releaseDate:'2026-12-28'}, {name:'OnlyFans'}, {category_id:4},
+        {name:'Adultos'}, {category_id:4,name:'Filme D (2026)'}, {stream_icon:'https://example.org/xxx/cover.jpg'},
+        {name:'Inconsistente',year:2026,releaseDate:'2024-12-01'}, {category_id:null},
+        {name:'Cinema E',is_adult:'false',category_id:4,year:'2026'}
+    ];
+    const items=await releases2026(async(action,category)=>{
+        if(action==='get_vod_categories')return groups;
+        assert.equal(category,'1');
+        return variants.map((v,i)=>({stream_id:i+1,category_id:1,name:'Exemplo',...v}));
+    },'2026-12-24');
+    assert.deepEqual(items.map(i=>i.name),['Cinema B','Cinema A','Cinema C','Cinema E','Filme D (2026)']);
+});
+test('Vitrine vazia quando só há categorias adultas ou sem identificação',async()=>{
+    const {releases2026}=await import('./releases.ts');
+    for(const groups of [[],[{category_id:1,category_name:'Filmes +18'}],[{category_id:2,category_name:'Only Fans 2026'}],null]) {
+        const items=await releases2026(async action=>{assert.equal(action,'get_vod_categories');return groups},'2026-12-24');
+        assert.deepEqual(items,[]);
+    }
+});

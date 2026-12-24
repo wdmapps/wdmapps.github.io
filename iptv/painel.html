@@ -87,7 +87,9 @@
         .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
         .section-head h3 { font-size: 1.4rem; font-weight: 700; }
         .section-head h3 span { color: var(--accent); }
-        .badge-live { display: none; }
+        #carouselRow.static { overflow-x:auto; mask-image:none; -webkit-mask-image:none; }
+        #carouselRow.static .slider-track { animation:none; }
+        .vod-item .no-poster { display:grid; place-items:center; height:100%; color:#a0cdfc; font-size:1.3rem; background:linear-gradient(145deg,#143b61,#091325); }
         .slider-row { display: flex; overflow: hidden; padding: 10px 0; -webkit-mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent); mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent); }
         .slider-track { display: flex; gap: 20px; width: max-content; will-change: transform; animation: sliderScroll 50s linear infinite; }
         .slider-row:hover .slider-track { animation-play-state: paused; }
@@ -161,9 +163,9 @@
             <div id="laterList"></div>
         </section>
         <p id="laterNotice" role="status"></p>
-        <section class="recents-container">
+        <section class="recents-container" id="releases2026" aria-labelledby="releaseTitle" hidden>
             <div class="section-head">
-                <h3>Adicionados <span>Recentemente</span></h3>
+                <h3 id="releaseTitle">Lançamentos de <span>2026</span></h3>
             </div>
             <div class="slider-row" id="carouselRow">
                 <div class="slider-track" id="carouselTrack"></div>
@@ -193,17 +195,19 @@
 
         function criarCard(item) {
             const card = Wdm.el('button','vod-item');
+            const fallback = Wdm.el('span','no-poster','WDM TV');
             if (item.stream_icon) {
                 const img = Wdm.el('img','poster');
                 img.alt = '';
                 img.loading = 'lazy';
-                img.onerror = () => img.remove();
+                img.referrerPolicy = 'no-referrer';
+                img.onerror = () => img.replaceWith(fallback);
                 img.src = item.stream_icon;
                 card.append(img);
-            }
+            } else card.append(fallback);
             const overlay = Wdm.el('div','overlay');
             overlay.append(Wdm.el('div','titulo',item.name || item.title),
-                Wdm.el('div','categoria',item.categoria || 'Filme'));
+                Wdm.el('div','categoria','Filme · 2026'));
             card.append(overlay);
             card.onclick = () => Wdm.open('movie',item.stream_id);
             return card;
@@ -211,24 +215,28 @@
 
         const track = document.getElementById("carouselTrack");
 
-        // Carrega catálogo real via API (com proxy) se estiver logado
         async function carregarCatalogo() {
-            try {
-                const { user, pass } = getCred();
-                if (precisaLogin()) throw new Error("sem sessão");
-
-                const res = await apiFetch("mcp", { username: user, password: pass, action: "get_vod_streams", limit: 30 });
-                const data = await res.json();
-
-                if (!Array.isArray(data) || data.length === 0) throw new Error("vazio");
-
-                const itens = [...data].sort((a, b) => b.stream_id - a.stream_id).slice(0, 15);
-                track.innerHTML = "";
-                itens.forEach(i => track.appendChild(criarCard({ ...i, categoria: i.category_name })));
-                itens.forEach(i => track.appendChild(criarCard({ ...i, categoria: i.category_name })));
-            } catch (e) {
-                track.closest('section').hidden = true;
+            if (precisaLogin()) return;
+            const {user, pass} = getCred();
+            const server = getServer();
+            const res = await api('mcp', {username:user,password:pass,server,action:'wdm_releases_2026'});
+            if (server !== getServer() || user !== getCred().user || res?.shelf !== 'releases-2026' || !Array.isArray(res.items)) return;
+            const items = res.items.filter(i => i?.year === 2026 && i.name && i.stream_id);
+            if (!items.length) return;
+            const row = document.getElementById('carouselRow');
+            const animate = items.length > 5 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            row.classList.toggle('static', !animate);
+            track.replaceChildren();
+            for (const item of items) track.appendChild(criarCard(item));
+            if (animate) {
+                for (const item of items) {
+                    const copy = criarCard(item);
+                    copy.tabIndex = -1;
+                    copy.setAttribute('aria-hidden','true');
+                    track.appendChild(copy);
+                }
             }
+            document.getElementById('releases2026').hidden = false;
         }
         carregarCatalogo();
     </script>

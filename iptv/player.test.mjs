@@ -278,3 +278,24 @@ test('Assistir mais tarde avisa se não conseguiu salvar',async()=>{
     assert.match(film.ids.laterNotice.textContent,/armazenamento/);
     assert.doesNotMatch(film.ids.saveLater.textContent,/Salvo/);
 });
+
+test('A tela inicial só cria capas para a seleção de 2026 e abre a ficha',async()=>{
+    const shelf={shelf:'releases-2026',items:[
+        {stream_id:'71',name:'Novo',year:2026,stream_icon:'https://example.org/novo.jpg'},
+        {stream_id:'72',name:'Velho',year:2025,stream_icon:'https://example.org/velho.jpg'}
+    ]};
+    const panel=await page('painel',{wdm_releases_2026:shelf});
+    assert.equal(panel.ids.releases2026.hidden,false);
+    assert.equal(panel.ids.carouselTrack.children.length,1);
+    const card=panel.ids.carouselTrack.children[0];
+    assert.equal(card.children[0].src,'https://example.org/novo.jpg');
+    await card.click();
+    assert.equal(panel.local.getItem('chosen_stream_id'),'71');
+    assert.equal(panel.location.href,'ver_filme.html');
+});
+test('A vitrine não volta aos últimos adicionados quando a consulta falha',async()=>{
+    for (const value of [{error:true},[{stream_id:'2',name:'Outro título',year:2026}],{shelf:'releases-2026',items:[]}]) {
+        const panel=await page('painel',{wdm_releases_2026:value});
+        assert.equal(panel.ids.carouselTrack.children.length,0);
+    }
+});

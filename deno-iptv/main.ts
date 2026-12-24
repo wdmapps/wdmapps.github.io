@@ -1,3 +1,4 @@
+import { releases2026 } from "./releases.ts";
 import { PLAN_SCHEMA, LEAD_SCHEMA, validateStructured, responseEvidence } from "./squad-contract.ts";
 // =====================================================================
 // WDM TV - Proxy para Deno Deploy
@@ -824,6 +825,22 @@ async function handleRequest(request: Request): Promise<Response> {
       const pass = (q.get("password") || "").trim();
       const action = (q.get("action") || "").trim();
       if (!user || !pass || !action) return json({ error: "Parâmetros inválidos." }, 400);
+
+      if (action === "wdm_releases_2026") {
+        if (!explicitServer) return json({error:"Selecione a lista."},400);
+        const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo"}).format(new Date());
+        const items = await releases2026(async (type, category) => {
+          const params = new URLSearchParams({username:user,password:pass,action:type});
+          if (category) params.set("category_id",category);
+          const result = await fetch(dnsDefault + "/player_api.php?" + params, {
+            headers: {"User-Agent":"Mozilla/5.0"},signal:AbortSignal.timeout(20000)
+          });
+          if (!result.ok) throw new Error("Vitrine indisponível");
+          return result.json();
+        },today);
+        rewriteImages(items,dnsList,origin);
+        return json({shelf:"releases-2026",items});
+      }
 
       const allow = ["category_id", "vod_id", "series_id", "stream_id"];
       const extras: string[] = [];
