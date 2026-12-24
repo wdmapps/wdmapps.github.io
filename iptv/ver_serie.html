@@ -26,120 +26,40 @@
         #serie-player { display: none; width: 100%; max-width: 900px; margin: 20px auto; border-radius: 14px; background: #000; }
         @media (max-width: 768px) { .head { flex-direction: column; } body { padding: 20px; } }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
-    <a href="series.html" class="back-link">⬅ Voltar</a>
+    <nav class="wd-head"><a href="series.html" class="back-link">⬅ Voltar</a><div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div></nav>
 
     <div class="head">
-        <div class="poster-box"><img id="poster" src="" onerror="this.src='https://via.placeholder.com/220x330/0f1f3d/fff?text=Sem+Capa';"></div>
+        <div class="poster-box"><img id="poster" alt=""></div>
         <div class="info">
             <h1 id="title">Carregando...</h1>
+            <div id="meta"></div>
             <p id="plot">Carregando...</p>
+            <div id="credits"></div>
+            <div class="wd-actions">
+                <button class="wd-btn primary" id="resume" hidden></button>
+                <button class="wd-btn" id="retry" onclick="location.reload()" hidden>Tentar novamente</button>
+                <button class="wd-btn primary" id="start" hidden>▶ Assistir</button>
+            </div>
         </div>
     </div>
 
+    <div class="wd-now"><strong id="playingTitle"></strong>
+        <button class="wd-btn" id="nextEp" hidden>Próximo episódio →</button>
+    </div>
+    <p role="status" id="playStatus"></p>
+    <video id="serie-player" controls playsinline></video>
     <div class="temporadas" id="temporadas"></div>
     <div class="eps" id="eps"></div>
 
-    <video id="serie-player" controls playsinline></video>
+
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=5"></script>
-    <script>
-        const { user, pass } = getCred();
-        const serieId = localStorage.getItem("chosen_serie_id");
-
-        function statusHtml(msg, cor = '#e2e8f0') {
-            document.getElementById('plot').innerHTML = `<span style="color:${cor}">${msg}</span>`;
-        }
-
-        function achatarEpisodios(raw) {
-            if (Array.isArray(raw)) return raw;
-            const out = [];
-            if (raw && typeof raw === "object") {
-                for (const k of Object.keys(raw)) {
-                    if (Array.isArray(raw[k])) out.push(...raw[k]);
-                }
-            }
-            return out;
-        }
-
-        async function init() {
-            if (!serieId) { window.location.href = "series.html"; return; }
-            if (precisaLogin()) { window.location.href = "index.html"; return; }
-            statusHtml("Carregando episódios...");
-            try {
-                const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), 60000);
-                const res = await apiFetch("mcp", { username: user, password: pass, action: "get_series_info", series_id: serieId });
-                clearTimeout(timer);
-                if (!res || !res.ok) throw new Error("Falha na API (HTTP " + (res && res.status || '?') + ")");
-                const data = await res.json();
-
-                if (!data || typeof data !== "object" || data.error || !data.info) {
-                    throw new Error("Resposta inválida da API: " + JSON.stringify(data || null).slice(0, 200));
-                }
-
-                document.getElementById('title').innerText = data.info.name || 'Série';
-                document.getElementById('plot').innerText = data.info.plot || "Sinopse não disponível.";
-                document.getElementById('poster').src = data.info.cover || '';
-
-                // algumas operadoras retornam episodes como objeto por temporada {"1":[...]}
-                let episodios = achatarEpisodios(data.episodes);
-                if (!episodios.length) episodios = achatarEpisodios(data.info && data.info.episodes);
-
-                const tds = document.getElementById('temporadas');
-                tds.innerHTML = '';
-                let temporadas = (Array.isArray(data.seasons) && data.seasons.length) ? data.seasons
-                    : [...new Set(episodios.map(e => e.season != null ? String(e.season) : "1"))].map(s => ({ season_number: s }));
-                if (!temporadas.length) temporadas = [{ season_number: 1 }];
-
-                temporadas.forEach(s => {
-                    const b = document.createElement('div');
-                    b.className = 'temp-btn' + (String(s.season_number) === String(temporadas[0].season_number) ? ' ativo' : '');
-                    b.innerText = 'Temporada ' + s.season_number;
-                    b.onclick = () => {
-                        document.querySelectorAll('.temp-btn').forEach(x => x.classList.remove('ativo'));
-                        b.classList.add('ativo');
-                        renderizarEps(String(s.season_number), episodios);
-                    };
-                    tds.appendChild(b);
-                });
-
-                if (!episodios.length) {
-                    statusHtml("A operadora não retornou episódios para esta série.", '#e50914');
-                    return;
-                }
-                renderizarEps(String(temporadas[0].season_number), episodios);
-            } catch (e) {
-                console.error(e);
-                statusHtml("Erro ao carregar a série: " + e.message + '<br><button onclick="location.reload()" style="margin-top:10px;padding:6px 16px;border:none;border-radius:8px;background:#0066ff;color:white;cursor:pointer">Tentar de novo</button>', '#e50914');
-            }
-        }
-
-        function renderizarEps(season, episodios) {
-            const epsDiv = document.getElementById('eps');
-            epsDiv.innerHTML = '';
-            const eps = episodios.filter(e => String(e.season) === String(season));
-            if (!eps.length) { epsDiv.innerHTML = "<p style='color:#94a3b8'>Sem episódios nesta temporada.</p>"; return; }
-            eps.forEach(ep => {
-                const d = document.createElement('div');
-                d.className = 'ep';
-                d.innerText = `Ep ${ep.episode_num}: ${ep.title}`;
-                d.onclick = () => {
-                    document.getElementById('eps').innerHTML = '';
-                    const v = document.getElementById('serie-player');
-                    const stream = serieUrl(serieId, ep.id, ep.container_extension);
-                    v.src = stream;
-                    v.style.display = 'block';
-                    v.play();
-                };
-                epsDiv.appendChild(d);
-            });
-        }
-
-        init();
-    </script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
+    <script src="watch.js?v=wdm24"></script>
 </body>
 </html>

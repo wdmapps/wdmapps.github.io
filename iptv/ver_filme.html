@@ -38,62 +38,41 @@
 
         @media (max-width: 768px) { .container { flex-direction: column; } .poster-box { width: 100%; max-width: 300px; margin: 0 auto; } body { padding: 20px; } }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
     <div class="glow glow-1"></div>
     <div class="glow glow-2"></div>
 
-    <a href="filmes.html" class="back-link">⬅ Voltar</a>
+    <nav class="wd-head"><a href="filmes.html" class="back-link">⬅ Voltar</a><div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div></nav>
 
     <div class="container" id="details">
         <div class="poster-box">
-            <img id="poster" src="" alt="Capa" onerror="this.src='https://via.placeholder.com/300x450/0f1f3d/fff?text=Sem+Capa';">
+            <img id="poster" alt="">
         </div>
         <div class="info-box">
             <h1 id="title">Carregando...</h1>
+            <div id="meta"></div>
             <p class="plot" id="plot">Carregando sinopse...</p>
-            <button class="btn-play" onclick="iniciarPlayer()">▶ Assistir Agora</button>
+            <div id="credits"></div>
+            <div class="wd-actions">
+                <button class="wd-btn primary" id="resume" hidden></button>
+                <button class="wd-btn" id="retry" onclick="location.reload()" hidden>Tentar novamente</button>
+                <button class="wd-btn primary" id="start" hidden>▶ Assistir</button>
+            </div>
         </div>
     </div>
 
+    <div class="wd-now"><strong id="playingTitle"></strong>
+        <button class="wd-btn" id="nextEp" hidden>Próximo episódio →</button>
+    </div>
+    <p role="status" id="playStatus"></p>
     <video id="movie-player" controls playsinline></video>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=5"></script>
-    <script>
-        const { user, pass } = getCred();
-        const movieId = localStorage.getItem("chosen_stream_id");
-        const auto = new URLSearchParams(location.search).has('auto');
-
-        async function carregar() {
-            if (!movieId) { window.location.href = "filmes.html"; return; }
-            if (precisaLogin()) { window.location.href = "index.html"; return; }
-            try {
-                const res = await apiFetch("mcp", { username: user, password: pass, action: "get_vod_info", vod_id: movieId });
-                const data = await res.json();
-
-                if (data.info) {
-                    document.getElementById('title').innerHTML = `${data.info.name} <span>(${data.info.year || ''})</span>`;
-                    document.getElementById('plot').innerText = data.info.plot || "Sinopse não disponível.";
-                    document.getElementById('poster').src = data.info.movie_image || '';
-                    const ext = (data.movie_data && data.movie_data.container_extension) || 'mp4';
-                    window.movieUrl = vodUrl(movieId, ext);
-                    if (auto) iniciarPlayer();
-                }
-            } catch (e) { console.error("Erro:", e); }
-        }
-
-        function iniciarPlayer() {
-            document.getElementById('details').style.display = 'none';
-            const v = document.getElementById('movie-player');
-            v.muted = auto;
-            v.src = window.movieUrl;
-            v.style.display = 'block';
-            v.play();
-        }
-
-        carregar();
-    </script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
+    <script src="watch.js?v=wdm24"></script>
 </body>
 </html>

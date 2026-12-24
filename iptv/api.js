@@ -101,9 +101,10 @@ function serieUrl(serieId, epId, ext) {
 // O catálogo progressivo é carregado explicitamente nas três páginas de catálogo.
 
 /* Catalogo autorizado: recupera categorias ausentes na resposta global, sem limite local. */
-async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idField, onProgress = () => {}) {
+async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idField, onProgress = () => {}, onReady = () => {}) {
     const read = async (action, categoryId) => {
         const params = {username:user,password:pass,action};
+        if (action === categoryAction) params.counts = 0;
         if (categoryId != null) params.category_id = categoryId;
         const response = await apiFetch("mcp", params);
         if (!response.ok) throw new Error("HTTP " + response.status);
@@ -113,7 +114,13 @@ async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idFie
         if (!values || values.some(x => !x || x[field] == null)) throw new Error("Resposta de catálogo inválida.");
         return values;
     };
-    const [categoryResult, itemResult] = await Promise.allSettled([read(categoryAction),read(itemAction)]);
+    const [categoryResult, itemResult] = await Promise.allSettled([
+        read(categoryAction),
+        read(itemAction).then(values => {
+            if (values.length) onReady({items:values, categories:[]});
+            return values;
+        })
+    ]);
     if (categoryResult.status === "rejected" && itemResult.status === "rejected") throw new Error("Não foi possível obter o catálogo.");
     const cats = new Map(), items = new Map(), counts = new Map();
     const warnings = [];
@@ -132,6 +139,12 @@ async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idFie
         const cid=String(c.category_id), found=counts.get(cid)||0;
         return cid && (itemResult.status === "rejected" || found===0 || Number(c.count)>found);
     });
+    const snapshot = () => ({
+        items: [...items.values()],
+        categories: [...cats.values()].map(c => ({...c, count:counts.get(String(c.category_id)) || 0})),
+        warnings
+    });
+    if (missing.length && items.size) onReady(snapshot());
     let next=0, completed=0;
     onProgress(items.size,completed,missing.length);
     async function recover() {
@@ -139,10 +152,11 @@ async function loadCompleteCatalog(user, pass, categoryAction, itemAction, idFie
             const c=missing[next++];
             try { for (const item of await read(itemAction,String(c.category_id))) add(item); }
             catch { warnings.push(String(c.category_name || c.category_id)); }
+            if (!completed && items.size && itemResult.status === "rejected") onReady(snapshot());
             onProgress(items.size,++completed,missing.length);
         }
     }
     await Promise.all(Array.from({length:Math.min(3,missing.length)},recover));
     if (itemResult.status === "rejected") warnings.push("consulta global");
-    return {items:[...items.values()],categories:[...cats.values()].map(c=>({...c,count:counts.get(String(c.category_id))||0})),warnings};
+    return snapshot();
 }

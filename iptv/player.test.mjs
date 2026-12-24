@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const read = file => fs.readFileSync(new URL(file,import.meta.url),'utf8');
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const account = {username:'demo', password:'demo', iptv_provider:'playnow', server:'0'};
+function storage(data={}) {
+    return {getItem:k=>data[k] ?? null,setItem:(k,v)=>data[k]=String(v),removeItem:k=>delete data[k]};
+}
+class Element {
+    children=[]; value=''; events={}; style={}; dataset={}; parentElement={};
+    classList={toggle(){},add(){},remove(){}};
+    append(...nodes){this.children.push(...nodes)}
+    appendChild(node){this.append(node);return node}
+    replaceChildren(...nodes){this.children=nodes}
+    addEventListener(k,f){(this.events[k]??=[]).push(f)}
+    emit(k){return Promise.all((this.events[k]||[]).map(f=>f({preventDefault(){},stopPropagation(){}})))}
+    click(){this.onclick?.();return this.emit('click')}
+    add(node){this.append(node)}
+    get options(){return this.children}
+    querySelector(q){return this[q]??=new Element()}
+    querySelectorAll(){return []}
+    before(){} after(){} setAttribute(){} removeAttribute(){} scrollIntoView(){} load(){}
+    canPlayType(){return 'maybe'}
+    play(){this.onloadedmetadata?.();return Promise.resolve()}
+}
+async function page(name, data={}, local=storage({...account}), session=storage()) {
+    const html=read(name+'.html');
+    const doc=new Element(), ids={};
+    for(const match of html.matchAll(/\bid="([^"]+)"/g)) ids[match[1]]=new Element();
+    doc.getElementById=k=>ids[k]??null;
+    doc.head=new Element();
+    doc.createElement=doc.createDocumentFragment=()=>new Element();
+    doc.createTextNode=s=>s;
+    doc.querySelector=q=>q==='.wd-account'&&!html.includes('wd-account')?null:(doc[q]??=new Element());
+    const location={pathname:'/iptv/'+name+'.html',search:'',replace(href){this.href=href}};
+    const timers={};
+    const fetch=async value=>{
+        const url=new URL(value), query=url.searchParams;
+        const key=query.get('action')||url.pathname.slice(1);
+        const result=data[key]??(key==='auth'?{ok:true,providerLabel:'PlayNow',exp:'2027-01-02',server:0}:[]);
+        return Response.json(typeof result==='function'?await result(query):result);
+    };
+    const context=vm.createContext({document:doc,location,localStorage:local,sessionStorage:session,fetch,console,
+        setTimeout:(cb,ms)=>{timers[ms]=cb;return ms},clearTimeout:id=>delete timers[id],
+        setInterval:(cb,ms)=>timers[ms]=cb,requestAnimationFrame:()=>{},addEventListener:()=>{},
+        queueMicrotask,URLSearchParams,AbortController,TextDecoder,atob,performance,Option:class{constructor(label,value){Object.assign(this,{label,value})}}});
+    context.window=context;
+    const run=code=>vm.runInContext(code,context);
+    for (const [,src,inline] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
+        if(src?.startsWith('http'))continue;
+        run(src?read(src.split('?')[0]):inline);
+    }
+    await doc.emit('DOMContentLoaded');
+    await flush();
+    return {ids,local,session,doc,location,run,timers};
+}
+
+test('Login guarda a lista escolhida e o vencimento retornado',async()=>{
+    const local=storage();
+    const {ids,location}=await page('player',{servers:{ok:true,providers:[{id:'playnow',label:'PlayNow',servers:[{id:0,label:'DNS 1'}]}]}},local);
+    ids.username.value='demo';ids.password.value='demo';ids.server.value='auto';
+    await ids.formLogin.emit('submit');
+    assert.equal(location.href,'painel.html');
+    assert.equal(JSON.parse(local.getItem('wdm_account')).exp,'2027-01-02');
+    const panel=await page('painel',{get_vod_streams:[{name:'Teste',stream_id:1}]},local);
+    assert.equal(panel.doc['.wd-account'].strong.textContent,'PlayNow');
+    assert.equal(panel.doc['.wd-account'].span.textContent,'Vencimento 02/01/2027');
+    panel.run('efetuarLogout()');
+    assert.equal(local.getItem('wdm_account'),null);
+});
+test('Data civil, segundos, milissegundos e vencimentos inválidos',async()=>{
+    const {run}=await page('filmes');
+    for(const n of [Date.UTC(2027,0,2,1),Date.UTC(2027,0,2,1)/1000])assert.equal(run('Wdm.dateLabel('+n+')'),'01/01/2027');
+    assert.equal(run('Wdm.dateLabel("2027-01-02")'),'02/01/2027');
+    for(const n of ['2027-02-30','0',null,'inválido'])assert.equal(run('Wdm.dateLabel('+JSON.stringify(n)+')'),'');
+});
+test('Troca de lista não conserva data nem histórico alheios',async()=>{
+    const local=storage({...account});
+    const first=await page('series',{},local);
+    first.run('Wdm.remember({kind:"movie",id:"4",time:89})');
+    local.setItem('iptv_provider','rextv');local.setItem('server','3');
+    const other=await page('series',{auth:{ok:true,providerLabel:'RexTV',exp:null}},local);
+    assert.equal(other.run('Wdm.history().length'),0);
+    assert.equal(other.doc['.wd-account'].span.textContent,'Vencimento não informado');
+    assert.equal(other.doc['.wd-account'].strong.textContent,'RexTV');
+});
+test('Primeiros itens disponíveis antes da recuperação das categorias, sem duplicar',async()=>{
+    const {run}=await page('filmes');
+    const state=await run('(async()=>{'+
+      'let received=false; apiFetch=async(_,p)=>({ok:true,json:async()=>p.action==="cats"?[{category_id:1},{category_id:2}]:p.category_id?[{stream_id:2,category_id:2},{stream_id:1,category_id:1}]:[{stream_id:1,category_id:1}]});'+
+      'const result=await loadCompleteCatalog("a","b","cats","items","stream_id",()=>{},v=>{if(v.items.length===1)received=true});'+
+      'return [received,result.items.length,result.categories[1].count]})()');
+    assert.deepEqual([...state],[true,2,1]);
+});
+test('Canal seguinte e anterior na mesma tela, EPG e progresso',async()=>{
+    const t=Math.floor(Date.now()/1000);
+    const data={get_live_streams:[{name:'Um',stream_id:1,category_id:1},{name:'Dois',stream_id:2,category_id:1}],
+        get_short_epg:{epg_listings:[{title:btoa('Show'),start_timestamp:t-60,stop_timestamp:t+60},{title:'Depois das 8',start_timestamp:t+60,stop_timestamp:t+800}]}};
+    const catalog=await page('canais',data);
+    await catalog.ids.grid.children[0].children[0].children[0].click();
+    assert.equal(catalog.location.href,'ver_canal.html');
+    const live=await page('ver_canal',data,catalog.local,catalog.session);
+    await live.ids.next.click();
+    assert.equal(live.ids['canal-nome'].textContent,'Dois');
+    await live.timers[350]();
+    assert.match(live.ids.now.textContent,/Show/);
+    assert.match(live.ids.later.textContent,/Depois/);
+    assert.ok(live.ids.elapsed.value>0 && live.ids.elapsed.value<1);
+    await live.ids.prev.click();
+    assert.equal(live.ids['canal-nome'].textContent,'Um');
+});
+test('Filme abre detalhes, toca só ao clicar e permite retomar',async()=>{
+    const m={name:'Filme',plot:'Sinopse',genre:'Ação',cast:'Elenco',rating:8};
+    const data={get_vod_streams:[{...m,stream_id:8,category_id:1}],get_vod_info:{info:m,movie_data:{container_extension:'mp4'}}};
+    const {ids,local,location}=await page('filmes',data);
+    await ids.grid.children[0].children[0].children[0].click();
+    assert.equal(location.href,'ver_filme.html');
+    const film=await page('ver_filme',data,local);
+    const video=film.ids['movie-player'];
+    assert.equal(video.src,undefined);
+    assert.equal(film.ids.plot.textContent,m.plot);
+    assert.equal(film.ids.meta.children.length,2);
+    await film.ids.start.click();
+    assert.match(video.src,/8\.mp4$/);
+    video.currentTime=121;
+    await video.emit('pause');
+    const again=await page('ver_filme',data,local);
+    await again.ids.resume.click();
+    assert.equal(again.ids['movie-player'].currentTime,121);
+    again.ids['movie-player'].onended();
+    assert.equal(again.run('Wdm.history().length'),0);
+});
+test('Próximo episódio atravessa temporadas sem perder a lista',async()=>{
+    const data={get_series:[{series_id:2,name:'Série',category_id:3}],
+        get_series_info:{info:{name:'Série'},episodes:{1:[{id:20,episode_num:1}],2:[{id:30,episode_num:1}]}}};
+    const list=await page('series',data);
+    await list.ids.grid.children[0].children[0].children[0].click();
+    const {ids}=await page('ver_serie',data,list.local);
+    await ids.eps.children[0].click();
+    assert.match(ids['serie-player'].src,/20\.mp4$/);
+    await ids.nextEp.click();
+    assert.match(ids['serie-player'].src,/30\.mp4$/);
+    assert.equal(ids.nextEp.hidden,true);
+    assert.equal(ids.eps.children.length,1);
+});
+
+test('Cache exibe somente a mesma conta e não grava links de reprodução',async()=>{
+    const {run}=await page('filmes');
+    const result=await run('(async()=>{'+
+      'let stored;const req=result=>{const r={result};queueMicrotask(()=>r.onsuccess());return r};'+
+      'const mock={transaction:()=>({objectStore:()=>({put:v=>stored=v,get:()=>req(stored)})}),close(){}};'+
+      'globalThis.indexedDB={open:()=>req(mock)};'+
+      'await catalogCache("x",{items:[{stream_id:10,name:"Teste",direct_source:"privado",password:"privado"}],categories:[]});'+
+      'const saved=await catalogCache("x");const fields=Object.keys(saved.items[0]);stored.scope="outra";'+
+      'return [fields.join(","),await catalogCache("x")]})()');
+    assert.deepEqual([...result],['name,stream_id',undefined]);
+});
+
+test('Favoritos continuam disponíveis na busca sem acentos',async()=>{
+    const data={get_vod_streams:[{name:'Ação',stream_id:20,category_id:1},{name:'Drama',stream_id:30,category_id:1}]};
+    const film=await page('filmes',data);
+    film.ids.search.value='acao';
+    film.run('buscar()');
+    const cards=film.ids.grid.children[0].children[0].children;
+    assert.equal(cards.length,1);
+    await cards[0].children[0].click();
+    assert.equal(film.run('JSON.parse(localStorage.getItem("wdm_favorites_v1:"+JSON.stringify(["playnow","demo","0","filmes.html"])))[0].stream_id'),20);
+});

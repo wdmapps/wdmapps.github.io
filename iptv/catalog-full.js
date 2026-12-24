@@ -114,6 +114,7 @@
         }
         favoriteButton.addEventListener('click', () => {
             if (typeof precisaLogin === 'function' && precisaLogin()) return;
+            window.wdmRecentes = false;
             favoritesMode = true;
             document.querySelectorAll('.cat-head').forEach(h => h.classList.remove('ativo'));
             document.getElementById('search').value = '';
@@ -164,6 +165,10 @@
 
         function appendChannel(ch) {
             const card = document.createElement('div');
+            card.tabIndex = 0;
+            card.onkeydown = event => {
+                if (event.target === card && event.key === 'Enter') card.click();
+            };
             card.className = 'canal';
 
             addStar(card, ch);
@@ -190,12 +195,29 @@
             info.append(dot, document.createTextNode('AO VIVO'));
             grad.append(name, info);
             card.appendChild(grad);
-            card.addEventListener('click', () => window.abrirCanal?.(ch));
+            card.addEventListener('click', () => openChannel(ch));
             grid.appendChild(card);
+        }
+
+        function openChannel(ch) {
+            if (precisaLogin()) return;
+            const start = current.findIndex(x => idOf(x) === idOf(ch));
+            // Salva a seleção da busca, favoritos ou categoria desta aba.
+            const rows = current.map(x => [x.stream_id,x.name]);
+            const store = list => sessionStorage.setItem('wdm_zap', JSON.stringify({scope:Wdm.scope, list}));
+            try { store(rows); } catch {
+                try { store(rows.slice(Math.max(0,start-150),start+151)); } catch { sessionStorage.removeItem('wdm_zap'); }
+            }
+            localStorage.setItem('canal_atual', JSON.stringify(ch));
+            location.href = 'ver_canal.html';
         }
 
         function appendMovie(f) {
             const card = document.createElement('div');
+            card.tabIndex = 0;
+            card.onkeydown = event => {
+                if (event.target === card && event.key === 'Enter') card.click();
+            };
             card.className = 'filme';
             addStar(card, f);
             const image = makeImage(f.stream_icon);
@@ -210,15 +232,19 @@
             year.textContent = f.year || 'Filme';
             grad.append(name, year);
             card.appendChild(grad);
-            card.addEventListener('click', () => {
-                localStorage.setItem('chosen_stream_id', f.stream_id);
-                location.href = 'ver_filme.html?auto=1';
-            });
+            const details = Wdm.el('button','wd-detail','Detalhes');
+            details.onclick = event => { event.stopPropagation(); Wdm.open('movie',f.stream_id); };
+            grad.append(details);
+            card.addEventListener('click', () => Wdm.open('movie',f.stream_id));
             grid.appendChild(card);
         }
 
         function appendSeries(s) {
             const card = document.createElement('div');
+            card.tabIndex = 0;
+            card.onkeydown = event => {
+                if (event.target === card && event.key === 'Enter') card.click();
+            };
             card.className = 'serie';
             addStar(card, s);
             const image = makeImage(s.cover);
@@ -235,7 +261,7 @@
             card.appendChild(grad);
             card.addEventListener('click', () => {
                 localStorage.setItem('chosen_serie_id', s.series_id);
-                location.href = 'ver_serie.html?auto=1';
+                location.href = 'ver_serie.html';
             });
             grid.appendChild(card);
         }
@@ -322,7 +348,7 @@
         if (page === 'canais.html') {
             window.buscar = function buscarCatalogoCompleto() {
                 const q = normalizeSearch(document.getElementById('search').value);
-                window.renderizar(todosCanais.filter(ch => normalizeSearch(ch.name).includes(q) && (q || String(catAtiva) === 'todos' || String(ch.category_id??'') === String(catAtiva))));
+                window.renderizar((window.wdmRecentes ? Wdm.read('recentes',[]) : todosCanais).filter(ch => normalizeSearch(ch.name).includes(q) && (q || window.wdmRecentes || String(catAtiva) === 'todos' || String(ch.category_id??'') === String(catAtiva))));
             };
         } else if (page === 'filmes.html') {
             window.buscar = function buscarCatalogoCompleto() {

@@ -56,6 +56,7 @@
 
         @media (max-width: 768px) { .sidebar { width: 40%; min-width: 200px; } .top h1 { font-size: 1rem; } .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
@@ -66,6 +67,7 @@
         <div class="top">
             <a href="painel.html" class="home-btn">← Voltar Home</a>
             <h1>WDM <span>TV</span> · Canais ao Vivo</h1>
+            <div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div>
         </div>
 
         <div class="layout">
@@ -88,7 +90,8 @@
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=catalog-2"></script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
     <script>
         let todosCanais = [], categorias = [], catAtiva = 'todos';
 
@@ -105,32 +108,17 @@
             }
             catalogStatus.textContent = message;
         }
-        async function init() {
-            const {user,pass} = getCred();
-            if (precisaLogin()) { alert("Sessão expirada."); location.href="index.html"; return; }
-            const request = ++catalogRequest;
-            catalogReady=false;
-            catAtiva="todos";
-            document.getElementById("search").value="";
-            catalogMessage("Carregando catálogo...");
-            try {
-                const result=await loadCompleteCatalog(user,pass,"get_live_categories","get_live_streams","stream_id",(n,done,total)=>{
-                    if(request===catalogRequest) catalogMessage("Recebidos "+n.toLocaleString("pt-BR")+" itens"+(total?" · verificando categorias "+done+"/"+total:""));
-                });
-                if(request!==catalogRequest) return;
-                todosCanais=result.items;
-                categorias=result.categories;
-                catalogReady=true;
+        function init(force = false) {
+            return updateCatalog("get_live_categories","get_live_streams","stream_id", (result, sameItems) => {
+                todosCanais = result.items;
+                categorias = result.categories;
+                catalogReady = true;
+                if (categorias.length && !categorias.some(c => String(c.category_id) === catAtiva)) catAtiva = "todos";
                 renderizarMenuPadrao();
-                buscar();
-                catalogMessage(todosCanais.length.toLocaleString("pt-BR")+" itens · "+categorias.length.toLocaleString("pt-BR")+" categorias"+(result.warnings.length?" · resposta parcial; falha em "+result.warnings.length+" consulta(s). Tente recarregar.":""));
-            } catch(e) {
-                if(request!==catalogRequest) return;
-                catalogMessage("Erro ao carregar canais. Tente recarregar.");
-                console.error("Falha ao carregar catálogo",e.name);
-            }
+                if (!sameItems && !window.wdmRecentes) buscar();
+            }, force);
         }
-        function recarregar(){init();}
+        function recarregar(){ init(true); }
         function renderizarMenuPadrao() {
             const catsDiv=document.getElementById("cats");
             catsDiv.replaceChildren();
@@ -148,6 +136,7 @@
             for (const c of categorias) add(String(c.category_id),c.category_name || "Categoria "+c.category_id,c.count||0);
         }
         function selectCat(id,el) {
+            window.wdmRecentes = false;
             catAtiva=id;
             document.getElementById("search").value="";
             document.querySelectorAll(".cat-head").forEach(h=>h.classList.remove("ativo"));
@@ -155,56 +144,15 @@
             renderizar(id==="todos"?todosCanais:todosCanais.filter(item=>String(item.category_id??"")===id));
         }
 
-        function renderizar(lista) {
-            const grid = document.getElementById('grid');
-            grid.innerHTML = '';
-            if (!lista.length) { grid.innerHTML = "<p style='color:#94a3b8'>Nenhum canal encontrado.</p>"; return; }
-            lista.forEach(ch => {
-                const card = document.createElement('div');
-                card.className = 'canal';
-                const arte = ch.stream_icon
-                    ? `<img class="art" src="${ch.stream_icon}" onerror="this.remove();">`
-                    : `<div class="art" style="display:flex;align-items:center;justify-content:center;font-size:3rem;">📺</div>`;
-                card.innerHTML = `
-                    <span class="fav-star" onclick="event.stopPropagation(); toggleFavorito('${String(ch.stream_id)}')">★</span>
-                    ${arte}
-                    <div class="grad"><div class="nome">${ch.name}</div><div class="info"><span class="live-dot"></span>AO VIVO</div></div>`;
-                card.onclick = () => { abrirCanal(ch); };
-                grid.appendChild(card);
-            });
-        }
-
-        function abrirCanal(ch) {
-            const { user, pass } = getCred();
-            if (precisaLogin()) return;
-            localStorage.setItem("canal_atual", JSON.stringify(ch));
-            window.location.href = "ver_canal.html?auto=1";
-        }
-
-        function toggleFavorito(streamId) {
-            let favs = JSON.parse(localStorage.getItem('favoritos') || '[]');
-            const idx = favs.findIndex(f => f.stream_id == streamId);
-            if (idx > -1) { favs.splice(idx, 1); alert("Removido!"); }
-            else {
-                const ch = todosCanais.find(c => c.stream_id == streamId);
-                if (ch) { favs.push(ch); alert("Favoritado!"); }
-            }
-            localStorage.setItem('favoritos', JSON.stringify(favs));
-        }
-
         function renderizarEspecial(tipo) {
-            const lista = JSON.parse(localStorage.getItem(tipo) || '[]');
+            window.wdmRecentes = tipo === 'recentes';
+            document.getElementById('search').value = '';
             document.querySelectorAll('.cat-head').forEach(h => h.classList.remove('ativo'));
-            renderizar(lista);
+            renderizar(Wdm.read(tipo, []));
         }
-
-        function buscar() {
-            const q = document.getElementById('search').value.toLowerCase();
-            renderizar(todosCanais.filter(ch => ch.name.toLowerCase().includes(q)));
-        }
-
-        init();
     </script>
-    <script src="catalog-full.js?v=catalog-2"></script>
+    <script src="catalog-cache.js?v=wdm24"></script>
+    <script src="catalog-full.js?v=wdm24"></script>
+    <script>document.addEventListener('DOMContentLoaded', () => init(), {once:true});</script>
 </body>
 </html>

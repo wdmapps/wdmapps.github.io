@@ -48,7 +48,7 @@
         const data = await api("servers", {});
         if (!data?.ok || !Array.isArray(data.providers)) {
             showError("Não foi possível carregar os DNS. Recarregue esta página para tentar novamente.");
-            hint.textContent = "A lista M3U por arquivo continua disponível abaixo.";
+            hint.textContent = "Confira sua conexão com a internet.";
             return;
         }
         providers = data.providers;
@@ -82,6 +82,9 @@
             localStorage.setItem("iptv_provider", selectedProvider);
             localStorage.setItem("iptv_server_choice", selectedServer);
             localStorage.setItem("logging_in", "1");
+            const name = result.providerLabel || providers.find(p => p.id === selectedProvider)?.label || selectedProvider;
+            const scope = JSON.stringify([selectedProvider, user, Number(result.server)]);
+            localStorage.setItem("wdm_account", JSON.stringify({scope, name, exp:result.exp, checked:Date.now()}));
             location.href = "painel.html";
         } catch {
             showError("Não foi possível salvar a sessão. Verifique o armazenamento do navegador.");

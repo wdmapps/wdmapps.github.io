@@ -800,7 +800,11 @@ async function handleRequest(request: Request): Promise<Response> {
               return json({
                 ok: true,
                 user: data.user_info.username,
-                exp: data.user_info.exp_ts || null,
+                exp: [data.user_info.exp_ts, data.user_info.exp_date].find((v) =>
+                  (typeof v === "number" || typeof v === "string") &&
+                  /^(?:[1-9]\d{8,12}|\d{4}-\d{2}-\d{2}(?:[ T][0-9:+.Z-]+)?|\d{2}\/\d{2}\/\d{4})$/.test(String(v).trim())
+                ) ?? null,
+                providerLabel: provider.label,
                 server: i,
                 provider: provider.id,
               });
@@ -865,7 +869,7 @@ async function handleRequest(request: Request): Promise<Response> {
         rewriteImages(parsed, dnsList, origin);
 
         // Contagens reais por categoria (sem expor a lista completa)
-        if (action === "get_vod_categories" || action === "get_series_categories") {
+        if (q.get("counts") !== "0" && (action === "get_vod_categories" || action === "get_series_categories")) {
           const countAction = action === "get_vod_categories" ? "get_vod_streams" : "get_series";
           const countUrl = `${dnsDefault}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=${countAction}`;
           try {

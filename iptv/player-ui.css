@@ -1,0 +1,125 @@
+/* Mesma barra de assinatura na página inicial, catálogos e reprodução. */
+[hidden] { display: none !important; }
+.wd-head,.wd-zap,.wd-now,.wd-actions,#watchList,.wd-account,#meta {
+    display:flex; align-items:center; gap:12px;
+}
+.wd-head,.wd-now { justify-content:space-between; position:relative; z-index:1; }
+.wd-head { margin:0 auto 28px; }
+.wd-head .back-link { margin:0; }
+.wd-account {
+    margin-left:auto; flex-wrap:wrap; gap:6px 14px; font-size:.84rem; font-weight:500;
+    color:#ccdfef; padding:9px 16px; border-radius:14px; border:1px solid #295179;
+    background:linear-gradient(115deg,#0f3059de,#091a33de); font-variant-numeric:tabular-nums;
+}
+.top-bar .wd-account { margin-left:0; }
+.wd-account strong { display:flex; align-items:center; gap:8px; font-size:.98rem; color:white; }
+.wd-account strong::before {
+    content:''; width:8px; height:8px; background:#45caff; border-radius:50%; box-shadow:0 0 12px #18baffaa;
+}
+.top, .top-bar { flex-wrap:wrap; gap:12px; }
+.wd-actions,#meta { flex-wrap:wrap; gap:8px; margin-top:16px; }
+#meta { margin:10px 0 16px; }
+#meta span,.wd-detail {
+    border-radius:8px; background:#102d50; color:#a8dbff; padding:6px 10px;
+    font-size:.8rem; font-weight:600; border:1px solid #284b72;
+}
+.wd-detail { margin-top:8px; cursor:pointer; }
+.wd-detail:hover,.wd-btn:hover,.wd-continue:hover { background:#15487e; border-color:#4dc5ff; }
+.wd-btn,.wd-continue {
+    cursor:pointer; font:inherit; font-weight:650; border-radius:12px; padding:12px 18px;
+    color:#f4fbff; background:#122b4a; border:1px solid #34597c; transition:background .2s,border-color .2s;
+}
+.wd-btn.primary { background:linear-gradient(110deg,#005edc,#0074ba); border-color:#398fe5; }
+.wd-btn.primary:hover { filter:brightness(1.16); }
+:focus-visible { outline:3px solid #66d2ff; outline-offset:3px; }
+#credits .credit { color:#b2c8df; line-height:1.5; margin:8px 0; font-size:.9rem; }
+.credit strong { color:#f1f8ff; }
+.info-box,.info { min-width:0; overflow-wrap:anywhere; }
+#plot { color:#d0deef; line-height:1.65; }
+.wd-now,#playStatus { margin:16px auto; max-width:900px; position:relative; z-index:1; }
+#playStatus { color:#ffd89a; }
+#playStatus:empty { display:none; }
+.ep { color:#e1ecff; }
+.ep.selected { border-color:#52baff; background:#133a66; }
+.watch-shelf { padding:10px 4% 0; }
+.watch-shelf h2 { font-size:1.25rem; }
+#watchList { overflow:auto; padding:16px 4px; }
+.wd-continue { display:grid; gap:8px; min-width:210px; max-width:280px; flex:0 0 245px; text-align:left; }
+.wd-continue span { font-size:.83rem; color:#90d5ff; }
+.wd-continue strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+button.vod-item { background:#10233c; color:#fff; text-align:left; }
+.slider-row:focus-within .slider-track { animation-play-state:paused; }
+.wd-zap,.wd-guide { width:100%; max-width:1100px; }
+.wd-zap { justify-content:space-between; margin:0 0 14px; }
+.wd-zap #canal-nome { text-align:center; justify-content:center; flex:1; margin:0; overflow-wrap:anywhere; }
+.wd-guide { padding:18px 20px; margin-top:16px; border:1px solid #264463; border-radius:16px; background:#081a31dd; }
+#now { color:white; font-weight:650; }
+#later, #quality { margin-top:7px; color:#bed0e3; font-size:.92rem; }
+#elapsed { width:100%; height:7px; margin-top:12px; accent-color:#29bfff; }
+.wd-guide summary { margin-top:12px; color:#7bccff; cursor:pointer; font-size:.88rem; }
+#search,.content-area,.layout,.sidebar,.grid>* { min-width:0; }
+@media(max-width:760px) {
+    .app .top,.top,.top-bar { padding:10px 3%; gap:8px; }
+    .top .wd-account { flex-basis:100%; justify-content:space-between; }
+    .wd-account { padding:7px 10px; gap:4px 10px; font-size:.77rem; }
+    .wd-account strong { font-size:.85rem; }
+    .top .home-btn,.wd-zap .wd-btn { font-size:.82rem; padding:10px; }
+    .top h1 { font-size:.95rem; }
+    .wd-head .back-link { white-space:nowrap; }
+    .wd-head .wd-account { justify-content:flex-end; }
+    .user-panel { gap:8px; }
+    .top-bar .user-panel { margin-left:auto; }
+    .top-bar #clock { display:none; }
+    .menu-wrapper { margin:20px auto; }
+    .player-wrap { padding:12px 3%; }
+    .wd-zap { gap:6px; }
+    .wd-zap #canal-nome { font-size:.9rem; }
+    .wd-guide { padding:12px; }
+    .wd-now { flex-wrap:wrap; }
+    .container, .head { padding:16px; gap:16px; }
+    .container .poster-box, .head .poster-box { max-width:150px; margin:auto; }
+    .poster-box img { width:100%; }
+    .container h1,.head h1 { font-size:1.45rem; }
+    .layout { flex-direction:column; }
+    .layout .sidebar { flex:0 0 auto; width:100%; min-width:0; border:0; }
+    .sidebar .list-area { display:flex; gap:6px; overflow:auto; flex:0 0 auto; padding:4px 10px; }
+    .sidebar .cat-head { flex-shrink:0; gap:6px; font-size:.78rem; padding:8px; border-radius:10px; }
+    .sidebar .search-box { padding:6px 10px; }
+    .sidebar .menu-nav { display:flex; gap:8px; padding:0 10px; }
+    .sidebar #wdmFavorites, .menu-nav button { margin:2px 0; padding:6px; font-size:.82rem; }
+    .sidebar #wdmFavoriteNotice:empty { display:none; }
+    .sidebar p[role=status] { padding:4px 10px!important; font-size:.75rem!important; }
+    .content-area .grid { grid-template-columns:repeat(auto-fill,minmax(135px,1fr)); gap:12px; }
+    .content-area { min-height:0; padding:12px 3%; }
+    .app,body:has(.layout) { height:100dvh; }
+    body:not(:has(.layout)) .app { height:auto; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+    .layout { flex-direction:row; }
+    .layout .sidebar { width:200px; overflow:auto; }
+    .sidebar .list-area { flex-direction:column; }
+    .top .wd-account { flex-basis:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .glow,.slider-track { animation:none; }
+    .slider-row { overflow-x:auto; mask-image:none; }
+}
+.wd-icon {
+    width:56px; height:56px; stroke:#78d6ff; stroke-width:1.5; stroke-linecap:round;
+    stroke-linejoin:round; fill:none; filter:drop-shadow(0 4px 14px #0883ef66);
+}
+.glass-btn:nth-child(2) .wd-icon { stroke:#a9abff; }
+.glass-btn:nth-child(3) .wd-icon { stroke:#65e4d8; }
+.grid-menu .glass-btn { background:linear-gradient(140deg,#102d50de,#09172dd9); border-color:#28517d; }
+.menu-wrapper .connection-tools a { padding:10px 13px; font-size:.85rem; color:#c2ddff; }
+.menu-wrapper .connection-tools a:hover { color:#fff; border-color:#67b5ff; }
+@media(max-width:768px) {
+    .grid-menu { gap:12px; }
+    .grid-menu .glass-btn { display:grid; grid-template-columns:54px 1fr; gap:5px 14px; padding:18px; text-align:left; }
+    .glass-btn .wd-icon { grid-row:span 2; width:42px; height:42px; }
+    .glass-btn h2 { font-size:1.18rem; }
+    .glass-btn p { font-size:.82rem; }
+    .menu-wrapper .connection-tools { flex-wrap:nowrap; overflow:auto; gap:8px; }
+    .menu-wrapper .connection-tools a { white-space:nowrap; }
+    .recents-container { padding-top:24px; }
+}

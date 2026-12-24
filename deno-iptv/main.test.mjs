@@ -13,13 +13,13 @@ const response = (data, url, options = {}) => {
     return res;
 };
 
-test('Menu oferece três DNS PlayNow e onze RexTV sem endereços no payload', async () => {
+test('Menu oferece os cinco serviços e seus DNS sem endereços no payload', async () => {
     const data = await (await request('/servers')).json();
-    assert.deepEqual(data.providers.map((p) => [p.id, p.label, p.servers.length]), [['playnow', 'PlayNow', 3], ['rextv', 'RexTV', 11]]);
+    assert.deepEqual(data.providers.map((p) => [p.id, p.label, p.servers.length]), [['playnow', 'PlayNow', 3], ['rextv', 'RexTV', 12], ['alien', 'Alien', 2], ['slimtv', 'SlimTV', 3], ['solucoesdigital', 'Soluções Digital', 3]]);
     assert.deepEqual(data.providers[0].servers.map((s) => s.label), ['DNS 1', 'DNS 2', 'DNS 3']);
     assert.deepEqual(data.providers[1].servers.map((s) => s.label), [
         'Rex Max', 'Rex Plus', 'T-REX', 'RexTitanium', 'RexOn', 'RexX',
-        'RexBoom', 'Rex Imperial', 'RexRaptor', 'Rex Prestige', 'Rex Platinum',
+        'RexBoom', 'RexImperial', 'RexRaptor', 'RexPrestige', 'Rex Platinum', 'Rex Dracco',
     ]);
     assert.equal(JSON.stringify(data).includes('http://'), false);
 });
@@ -36,7 +36,7 @@ test('PlayNow automático tenta somente os DNS da PlayNow', async () => {
 test('RexTV automático percorre somente o pool RexTV', async () => {
     const expected = [
         'rexmax.sbs', 'rexplus.sbs', 't-rex.fun', 'rextitanium.site', 'rexon.fun',
-        'rexxx.sbs', 'rexboom.sbs', 'reximperial.lol', 'rexraptor.sbs', 'surohcdn.top', 'pltinum.fun',
+        'rexx.sbs', 'rexboom.sbs', 'reximperial.lol', 'rexraptor.sbs', 'surohcdn.top', 'pltinun.fun', 'dracco.fun',
     ];
     const calls = [];
     globalThis.fetch = async (url) => {
@@ -45,7 +45,7 @@ test('RexTV automático percorre somente o pool RexTV', async () => {
     };
     const result = await (await request('/auth?username=test&password=test&provider=rextv&server=auto')).json();
     assert.deepEqual(calls, expected);
-    assert.equal(result.server, 13);
+    assert.equal(result.server, 22);
     assert.equal(result.provider, 'rextv');
 });
 
@@ -106,4 +106,26 @@ test('HLS externo reescreve variantes, chaves e segmentos relativos pelo proxy',
         assert.ok(output.includes('/m/2/x/' + Buffer.from(target).toString('base64url')));
     }
     assert.equal(res.headers.get('content-length'), null);
+});
+
+test('Login informa o nome público e aceita as duas formas de vencimento', async () => {
+    for (const [exp_ts, exp_date, expected] of [
+        [1800000000, '1810000000', 1800000000], [null, '1810000000', '1810000000'],
+        ['0', '2027-01-13', '2027-01-13'], [undefined, null, null],
+        ['inválido', '0', null]
+    ]) {
+        globalThis.fetch = async () => response({ user_info: { ...authData.user_info, exp_ts, exp_date } });
+        const data = await (await request('/auth?username=test&password=test&provider=playnow&server=0')).json();
+        assert.equal(data.exp, expected);
+        assert.equal(data.providerLabel, 'PlayNow');
+    }
+});
+test('Catálogo progressivo não repete a consulta completa no proxy', async () => {
+    for (const action of ['get_vod_categories', 'get_series_categories']) {
+        const calls = [];
+        globalThis.fetch = async url => { calls.push(new URL(url)); return response([{category_id: '1'}]); };
+        await request('/mcp?username=test&password=test&server=0&counts=0&action=' + action);
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].searchParams.has('counts'), false);
+    }
 });

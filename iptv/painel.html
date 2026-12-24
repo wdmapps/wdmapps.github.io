@@ -40,10 +40,6 @@
             padding: 16px 4%; background: rgba(6, 14, 26, 0.6); backdrop-filter: blur(20px);
             border-bottom: 1px solid rgba(30, 58, 95, 0.5); position: sticky; top: 0; z-index: 10;
         }
-        .ticker { font-size: 1.3rem; font-weight: 600; width: 55%; overflow: hidden; white-space: nowrap; }
-        .ticker span { display: inline-block; padding-left: 100%; animation: ticker 25s linear infinite; }
-        @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
-        .ticker span b { background: linear-gradient(90deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
         .user-panel { display: flex; align-items: center; gap: 16px; }
         #clock { font-family: 'Inter', monospace; font-size: 1rem; color: var(--accent); letter-spacing: 1px; }
@@ -83,8 +79,6 @@
         .glass-btn:hover { transform: translateY(-12px) scale(1.02); border-color: rgba(0, 170, 255, 0.5); box-shadow: 0 20px 60px rgba(0, 102, 255, 0.35); }
         .glass-btn:hover::before { opacity: 0.15; }
         .glass-btn > * { position: relative; z-index: 1; }
-        .icon-size { font-size: 4rem; filter: drop-shadow(0 8px 20px rgba(0, 170, 255, 0.4)); transition: transform 0.4s; }
-        .glass-btn:hover .icon-size { transform: scale(1.15) rotate(-5deg); }
         .glass-btn h2 { font-size: 1.6rem; font-weight: 700; }
         .glass-btn p { color: var(--text-light); font-size: 0.9rem; }
 
@@ -113,11 +107,11 @@
 
         @media (max-width: 768px) {
             .grid-menu { grid-template-columns: 1fr; }
-            .ticker { font-size: 0.9rem; width: 40%; }
             .brand h1 { font-size: 1.4rem; }
             .glass-btn { padding: 32px 20px; }
         }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
@@ -126,7 +120,7 @@
 
     <div class="app">
         <div class="top-bar">
-            <div class="ticker"><span><b>WDM TV</b> &nbsp;·&nbsp; A melhor experiência em entretenimento &nbsp;·&nbsp; Filmes, séries e canais em alta qualidade &nbsp;·&nbsp;</span></div>
+            <div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div>
             <div class="user-panel">
                 <div id="clock">00:00:00</div>
                 <div class="avatar" id="avatar">?</div>
@@ -147,18 +141,21 @@
         <main class="menu-wrapper">
             <div class="connection-tools">
                 <a href="player.html?trocar=1">Trocar serviço / DNS</a>
-                <a href="m3u.html">Abrir lista M3U</a>
                 <a href="canais.html?favoritos=1">★ Canais favoritos</a>
                 <a href="filmes.html?favoritos=1">★ Filmes favoritos</a>
                 <a href="series.html?favoritos=1">★ Séries favoritas</a>
             </div>
             <div class="grid-menu">
-                <a href="canais.html" class="glass-btn"><div class="icon-size">📺</div><h2>Canais</h2><p>TV ao vivo com dezenas de canais</p></a>
-                <a href="filmes.html" class="glass-btn"><div class="icon-size">🎬</div><h2>Filmes</h2><p>Catálogo completo de filmes</p></a>
-                <a href="series.html" class="glass-btn"><div class="icon-size">🍿</div><h2>Séries</h2><p>Suas séries favoritas em um só lugar</p></a>
+                <a href="canais.html" class="glass-btn"><svg class="wd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg><h2>Canais</h2><p>Ao vivo e programação</p></a>
+                <a href="filmes.html" class="glass-btn"><svg class="wd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M5 4l3 5m3-5 3 5m3-5 3 5M9 13h6M9 16h4"/></svg><h2>Filmes</h2><p>Sinopses, elenco e avaliações</p></a>
+                <a href="series.html" class="glass-btn"><svg class="wd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10M5 5h14"/><rect x="2" y="8" width="20" height="14" rx="3"/><path d="M10 12l5 3-5 3z"/></svg><h2>Séries</h2><p>Temporadas e episódios</p></a>
             </div>
         </main>
 
+        <section class="watch-shelf" hidden>
+            <h2>Continuar assistindo</h2>
+            <div id="watchList"></div>
+        </section>
         <section class="recents-container">
             <div class="section-head">
                 <h3>Adicionados <span>Recentemente</span></h3>
@@ -172,8 +169,10 @@
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=5"></script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
     <script>
+        if (precisaLogin()) location.replace("player.html");
         setInterval(() => document.getElementById('clock').innerText = new Date().toLocaleTimeString('pt-BR'), 1000);
 
         const nome = localStorage.getItem("username") || "Visitante";
@@ -181,33 +180,26 @@
         document.getElementById("avatar").innerText = nome.charAt(0).toUpperCase();
 
         function efetuarLogout() {
-            for (const key of ["username", "password", "server", "iptv_provider", "iptv_server_choice", "logging_in", "canal_atual", "chosen_stream_id", "chosen_serie_id", "favoritos", "recentes"]) localStorage.removeItem(key);
+            for (const key of ["wdm_account", "username", "password", "server", "iptv_provider", "iptv_server_choice", "logging_in", "canal_atual", "chosen_stream_id", "chosen_serie_id", "favoritos", "recentes"]) localStorage.removeItem(key);
+            sessionStorage.removeItem("wdm_zap");
             window.location.href = "player.html";
         }
 
-        const demo = [
-            { name: "Demo 01", categoria: "Ação", color: "#1e3a5f" },
-            { name: "Demo 02", categoria: "Comédia", color: "#0052cc" },
-            { name: "Demo 03", categoria: "Drama", color: "#00aaff" },
-            { name: "Demo 04", categoria: "Ficção", color: "#0f1f3d" },
-            { name: "Demo 05", categoria: "Aventura", color: "#3385ff" },
-            { name: "Demo 06", categoria: "Documentário", color: "#0d2847" }
-        ];
-
         function criarCard(item) {
-            const card = document.createElement("div");
-            card.className = "vod-item";
-            const poster = item.stream_icon
-                ? `<img class="poster" src="${item.stream_icon}" onerror="this.remove()">`
-                : `<div class="poster" style="background:${item.color||'#0d2847'};display:flex;align-items:center;justify-content:center;font-size:3rem;">🎬</div>`;
-            const titulo = item.name || item.title;
-            card.innerHTML = `
-                ${poster}
-                <div class="overlay">
-                    <div class="titulo">${titulo}</div>
-                    <div class="categoria">${item.categoria || "Filme"}</div>
-                </div>`;
-            card.onclick = () => { localStorage.setItem("chosen_stream_id", item.stream_id); window.location.href = "ver_filme.html?auto=1"; };
+            const card = Wdm.el('button','vod-item');
+            if (item.stream_icon) {
+                const img = Wdm.el('img','poster');
+                img.alt = '';
+                img.loading = 'lazy';
+                img.onerror = () => img.remove();
+                img.src = item.stream_icon;
+                card.append(img);
+            }
+            const overlay = Wdm.el('div','overlay');
+            overlay.append(Wdm.el('div','titulo',item.name || item.title),
+                Wdm.el('div','categoria',item.categoria || 'Filme'));
+            card.append(overlay);
+            card.onclick = () => Wdm.open('movie',item.stream_id);
             return card;
         }
 
@@ -229,9 +221,7 @@
                 itens.forEach(i => track.appendChild(criarCard({ ...i, categoria: i.category_name })));
                 itens.forEach(i => track.appendChild(criarCard({ ...i, categoria: i.category_name })));
             } catch (e) {
-                // Se falhar (ex.: deploy antigo), mostra demo
-                demo.forEach(i => track.appendChild(criarCard(i)));
-                demo.forEach(i => track.appendChild(criarCard(i)));
+                track.closest('section').hidden = true;
             }
         }
         carregarCatalogo();

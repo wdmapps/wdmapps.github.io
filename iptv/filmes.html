@@ -50,6 +50,7 @@
 
         @media (max-width: 768px) { .sidebar { width: 40%; min-width: 200px; } .top h1 { font-size: 1rem; } .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
@@ -60,6 +61,7 @@
         <div class="top">
             <a href="painel.html" class="home-btn">← Voltar Home</a>
             <h1>WDM <span>TV</span> · Filmes</h1>
+            <div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div>
         </div>
 
         <div class="layout">
@@ -78,7 +80,8 @@
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=catalog-2"></script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
     <script>
         let filmes = [], categorias = [], catAtiva = "0";
 
@@ -97,32 +100,17 @@
             }
             catalogStatus.textContent = message;
         }
-        async function init() {
-            const {user,pass} = getCred();
-            if (precisaLogin()) { alert("Sessão expirada."); location.href="index.html"; return; }
-            const request = ++catalogRequest;
-            catalogReady=false;
-            catAtiva="0";
-            document.getElementById("search").value="";
-            catalogMessage("Carregando catálogo...");
-            try {
-                const result=await loadCompleteCatalog(user,pass,"get_vod_categories","get_vod_streams","stream_id",(n,done,total)=>{
-                    if(request===catalogRequest) catalogMessage("Recebidos "+n.toLocaleString("pt-BR")+" itens"+(total?" · verificando categorias "+done+"/"+total:""));
-                });
-                if(request!==catalogRequest) return;
-                filmes=result.items;
-                categorias=result.categories;
-                catalogReady=true;
+        function init(force = false) {
+            return updateCatalog("get_vod_categories","get_vod_streams","stream_id", (result, sameItems) => {
+                filmes = result.items;
+                categorias = result.categories;
+                catalogReady = true;
+                if (categorias.length && !categorias.some(c => String(c.category_id) === catAtiva)) catAtiva = "0";
                 renderizarMenuPadrao();
-                buscar();
-                catalogMessage(filmes.length.toLocaleString("pt-BR")+" itens · "+categorias.length.toLocaleString("pt-BR")+" categorias"+(result.warnings.length?" · resposta parcial; falha em "+result.warnings.length+" consulta(s). Tente recarregar.":""));
-            } catch(e) {
-                if(request!==catalogRequest) return;
-                catalogMessage("Erro ao carregar filmes. Tente recarregar.");
-                console.error("Falha ao carregar catálogo",e.name);
-            }
+                if (!sameItems && !window.wdmRecentes) buscar();
+            }, force);
         }
-        function recarregar(){init();}
+        function recarregar(){ init(true); }
         function renderizarMenuPadrao() {
             const catsDiv=document.getElementById("cats");
             catsDiv.replaceChildren();
@@ -140,6 +128,7 @@
             for (const c of categorias) add(String(c.category_id),c.category_name || "Categoria "+c.category_id,c.count||0);
         }
         function selectCat(id,el) {
+            window.wdmRecentes = false;
             catAtiva=id;
             document.getElementById("search").value="";
             document.querySelectorAll(".cat-head").forEach(h=>h.classList.remove("ativo"));
@@ -147,28 +136,9 @@
             renderizar(id==="0"?filmes:filmes.filter(item=>String(item.category_id??"")===id));
         }
 
-        function renderizar(lista) {
-            const grid = document.getElementById('grid');
-            grid.innerHTML = '';
-            if (!lista.length) { grid.innerHTML = "<p style='color:#94a3b8'>Nenhum filme encontrado.</p>"; return; }
-            lista.forEach(f => {
-                const card = document.createElement('div');
-                card.className = 'filme';
-                card.innerHTML = `
-                    <img src="${f.stream_icon}" onerror="this.remove();">
-                    <div class="grad"><div class="nome">${f.name}</div><div class="ano">${f.year || 'Filme'}</div></div>`;
-                card.onclick = () => { localStorage.setItem("chosen_stream_id", f.stream_id); window.location.href = "ver_filme.html?auto=1"; };
-                grid.appendChild(card);
-            });
-        }
-
-        function buscar() {
-            const q = document.getElementById('search').value.toLowerCase();
-            renderizar(filmes.filter(f => f.name.toLowerCase().includes(q)));
-        }
-
-        init();
     </script>
-    <script src="catalog-full.js?v=catalog-2"></script>
+    <script src="catalog-cache.js?v=wdm24"></script>
+    <script src="catalog-full.js?v=wdm24"></script>
+    <script>document.addEventListener('DOMContentLoaded', () => init(), {once:true});</script>
 </body>
 </html>

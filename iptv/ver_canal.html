@@ -29,6 +29,7 @@
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
         #main-player { width: 100%; max-width: 1100px; max-height: 80vh; background: #000; border-radius: 16px; outline: none; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
     </style>
+    <link rel="stylesheet" href="player-ui.css?v=wdm24">
 </head>
 <body>
 
@@ -38,37 +39,51 @@
     <div class="top">
         <a href="canais.html" class="home-btn">← Voltar</a>
         <h1>WDM <span>TV</span> · Canal</h1>
+            <div class="wd-account" aria-live="polite"><strong>Minha lista</strong><span>Consultando vencimento…</span></div>
     </div>
 
     <div class="player-wrap">
-        <div id="canal-nome">Carregando canal...</div>
+        <div class="wd-zap">
+            <button class="wd-btn" id="prev" aria-label="Canal anterior">‹ Anterior</button>
+            <div id="canal-nome" aria-live="polite">Carregando canal…</div>
+            <button class="wd-btn" id="next" aria-label="Próximo canal">Próximo ›</button>
+        </div>
         <video id="main-player" controls autoplay playsinline></video>
+        <section class="wd-guide" aria-label="Programação">
+            <div id="now"></div>
+            <progress max="1" id="elapsed" hidden></progress>
+            <div id="later"></div>
+            <details><summary>Qualidade da transmissão</summary><p id="quality">Aguardando vídeo…</p></details>
+        </section>
     </div>
 
     <script src="config.js?v=3"></script>
-    <script src="api.js?v=5"></script>
+    <script src="api.js?v=wdm24"></script>
+    <script src="player-ui.js?v=wdm24"></script>
     <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.0/dist/mpegts.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
     <script>
-        const canal = JSON.parse(localStorage.getItem("canal_atual") || "null");
+        let canal = Wdm.read("canal_atual");
 
         let tsPlayer = null, hls = null, canalAtual = null, timerReconexao = null, falhas = 0, ultimoErro = '';
         const video = document.getElementById('main-player');
         const nomeEl = document.getElementById('canal-nome');
 
         function registrarRecente(ch) {
-            let rec = JSON.parse(localStorage.getItem('recentes') || '[]');
+            let rec = Wdm.read('recentes', []);
             rec = rec.filter(r => r.stream_id != ch.stream_id);
             rec.unshift(ch);
-            localStorage.setItem('recentes', JSON.stringify(rec.slice(0, 6)));
+            Wdm.save('recentes', rec.slice(0, 6));
         }
 
         function status(texto, cor = '#e2e8f0') {
-            nomeEl.innerHTML = texto;
+            nomeEl.textContent = texto;
             nomeEl.style.color = cor;
         }
 
+        let generation = 0;
         function destruirPlayers() {
+            generation++;
             if (tsPlayer) {
                 try { tsPlayer.pause(); } catch (_) {}
                 try { tsPlayer.unload(); } catch (_) {}
@@ -90,14 +105,18 @@
             destruirPlayers();
             falhas++;
             if (falhas > 8) {
-                status(`<span class="dot"></span>Não foi possível carregar o canal.<br><small>Último erro: ${ultimoErro || 'desconhecido'}</small><br><button onclick="location.reload()" style="margin-top:8px;padding:6px 16px;border:none;border-radius:8px;background:#0066ff;color:white;cursor:pointer">Tentar de novo</button>`, '#e50914');
+                status('Falha ao carregar o canal.');
+                const retry = Wdm.el('button','wd-btn','Tentar novamente');
+                retry.onclick = () => { falhas = 0; iniciar(); };
+                nomeEl.append(retry);
                 return;
             }
-            status(`<span class="dot"></span>Reconectando: ${canalAtual ? canalAtual.name : ''}...`);
+            status(`Reconectando: ${canalAtual ? canalAtual.name : ''}...`);
             timerReconexao = setTimeout(iniciar, Math.min(1500 * falhas, 8000));
         }
 
         function iniciarHls(streamUrl) {
+            const run = generation;
             if (window.Hls && Hls.isSupported()) {
                 hls = new Hls({
                     lowLatencyMode: false,
@@ -114,6 +133,7 @@
                 });
                 hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
                 hls.on(Hls.Events.ERROR, (_, data) => {
+                    if (run !== generation) return;
                     if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
                         hls.recoverMediaError();
                         return;
@@ -136,10 +156,11 @@
             if (!canal) { window.location.href = "canais.html"; return; }
             if (precisaLogin()) { window.location.href = "index.html"; return; }
             canalAtual = canal;
-            status(`<span class="dot"></span>Assistindo: ${canal.name}`);
+            status(`${canal.name}`);
             registrarRecente(canal);
 
             destruirPlayers();
+            const run = generation;
 
             const supportsMpegTs = window.mpegts && mpegts.isSupported() && mpegts.getFeatureList().mseLivePlayback;
             if (!supportsMpegTs) {
@@ -163,7 +184,7 @@
                 liveBufferLatencyMaxLatency: 8,
                 liveBufferLatencyMinRemain: 1
             });
-            tsPlayer.on(mpegts.Events.ERROR, (type, detail) => reconectar(`MPEG-TS: ${detail || type}`));
+            tsPlayer.on(mpegts.Events.ERROR, (type, detail) => run === generation && reconectar(`MPEG-TS: ${detail || type}`));
             tsPlayer.attachMediaElement(video);
             tsPlayer.load();
             tsPlayer.play().catch(() => {});
@@ -172,7 +193,7 @@
         video.addEventListener('playing', () => { falhas = 0; });
         window.addEventListener('beforeunload', destruirPlayers);
 
-        iniciar();
     </script>
+    <script src="live.js?v=wdm24"></script>
 </body>
 </html>
