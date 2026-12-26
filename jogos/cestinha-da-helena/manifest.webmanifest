@@ -1,0 +1,24 @@
+{
+  "name": "Cestinha da Helena",
+  "short_name": "Cestinha da Helena",
+  "lang": "pt-BR",
+  "display": "fullscreen",
+  "orientation": "portrait-primary",
+  "id": "/jogos/cestinha-da-helena/",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#48c6fa",
+  "background_color": "#48c6fa",
+  "icons": [
+    {
+      "src": "./i192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./i512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
