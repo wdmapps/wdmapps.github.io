@@ -14,6 +14,7 @@ function intro(){stopIntro();$('.intro').hidden=false;clock=setTimeout(stopIntro
 document.addEventListener('keydown',e=>{if(e.key==='Escape')stopIntro()})
 function save(msg){window.persist(msg)}
 function pop(title,html,action,submit='Salvar'){
+ modal.setAttribute('aria-label',title)
  modal.innerHTML='<div class="row"><h2>'+esc(title)+'</h2><button class="close" aria-label="Fechar" onclick="modal.close()">×</button></div><form>'+html+'<div class="error" role="alert"></div>'+(action?'<div class="actions end"><button type="button" class="secondary" onclick="modal.close()">Cancelar</button><button class="cta">'+submit+'</button></div>':'')+'</form>'
  modal.querySelector('form').onsubmit=e=>{e.preventDefault();const err=action?.(new FormData(e.target));if(err)modal.querySelector('.error').textContent=err}
  if(!modal.open)modal.showModal();modal.scrollTop=0
@@ -26,6 +27,9 @@ function picture(id,name,mini=false){
  return '<span aria-hidden="true" class="art '+(mini?'mini ':'')+(initials?'custom':extra?'extra':'')+'" style="--pos:'+pos+'">'+(initials?esc(name.trim().slice(0,2).toUpperCase())||'＋':'')+'</span>'
 }
 function art(i,mini=false){return picture(picId(i),db.sports[i].name,mini)}
+const field=(label,name,value='',type='text',attrs='')=>'<label class="field">'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>'
+const check=(name,value,checked,label)=>'<label class="check"><input type="checkbox" name="'+name+'" value="'+esc(value)+'"'+(checked?' checked':'')+'><span>'+esc(label)+'</span></label>'
+const members=i=>db.students.map((s,j)=>({...s,j})).filter(s=>s.ids.includes(i))
 function chooser(i){
  return '<input type="hidden" name="picture" value="'+picId(i)+'"><div class="previewCard"><div id="cardPic"></div><div class="fill"><small>Prévia do cartão</small><b id="cardName"></b><button type="button" onclick="showPics()" id="pickBtn"></button></div></div>'
 }
@@ -101,7 +105,7 @@ function students(){
 }
 function student(j,id){
  const s=db.students[j]||{ids:id==null?[]:[id],fee:120,due:10,paid:[],rank:'',since:today()}
- pop(j==null?'Novo aluno':'Ficha do aluno',field('Nome do aluno','name',s.name)+field('E-mail de acesso do aluno','email',s.email,'email','required maxlength=150')+'<fieldset onchange="toggleRank()"><legend>Modalidades do plano</legend>'+db.sports.map((x,i)=>x.active||s.ids.includes(i)?check('ids',i,s.ids.includes(i),x.name+(x.active?'':' (inativa)')):'').join('')+'</fieldset><div id="rank">'+field('Faixa e grau • '+esc(db.sports[0].name),'rank',s.rank,'text','maxlength="40" placeholder="Ex. Azul, 1º grau"')+'<small>'+count(j,0,s.since)+' treinos desde o registro da graduação</small></div><div class="split">'+field('Total mensal (R$)','fee',s.fee,'number','min="0" max="99999" step=".01" required')+field('Dia do vencimento','due',s.due,'number','min="1" max="31" required')+'</div>',f=>{
+ pop(j==null?'Novo aluno':'Ficha do aluno',field('Nome do aluno','name',s.name)+field('E-mail de acesso do aluno','email',s.email,'email','required maxlength=150')+'<fieldset onchange="toggleRank()"><legend>Modalidades do plano</legend>'+db.sports.map((x,i)=>x.active||s.ids.includes(i)?check('ids',i,s.ids.includes(i),x.name+(x.active?'':' (inativa)')):'').join('')+'</fieldset><div id="rank">'+field('Faixa e grau • '+db.sports[0].name,'rank',s.rank,'text','maxlength="40" placeholder="Ex. Azul, 1º grau"')+'<small>'+count(j,0,s.since)+' treinos desde o registro da graduação</small></div><div class="split">'+field('Total mensal (R$)','fee',s.fee,'number','min="0" max="99999" step=".01" required')+field('Dia do vencimento','due',s.due,'number','min="1" max="31" required')+'</div>',f=>{
  const name=f.get('name').trim(),ids=f.getAll('ids').map(Number),rank=f.get('rank').trim()
  if(!name||!ids.length)return 'Informe o nome e escolha pelo menos uma modalidade.'
  if(ids.some(i=>!s.ids.includes(i)&&members(i).length>=db.sports[i].max))return 'Uma das turmas escolhidas está lotada.'

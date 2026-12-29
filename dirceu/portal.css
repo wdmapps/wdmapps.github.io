@@ -1,9 +1,13 @@
-body.locked>:not(#access),body:not(.locked)>#access{display:none!important}
+body.locked>:not(#access):not(dialog),body.locked>dialog:not([open]),body:not(.locked)>#access{display:none!important}
 #access{display:grid;place-items:center;min-height:100dvh;padding:20px;background:radial-gradient(ellipse at 50% 0%,#4c1516,transparent 62%),#0a090c}
 #login{width:min(410px,100%);background:#141416;border:1px solid #383237;border-top:3px solid #f34436;border-radius:20px;box-shadow:0 20px 72px #0008;padding:clamp(18px,5vw,32px)}
 #login img{display:block;margin:auto;width:76%}#login h1{font-size:1.8rem;margin:20px 0}
-#login label{display:block;margin:14px 0;font-weight:600}#login .cta{width:100%;margin:10px 0 20px}#login .row{font-size:.91rem}button:disabled{opacity:.6;cursor:wait}
-#login p{margin-top:14px;color:#ffaf9f}.photo{width:100%;display:block;border-radius:12px;max-height:68vh;object-fit:contain;background:black}
+#login .field{margin:14px 0;font-size:1rem;color:inherit}#login label{display:block;font-weight:600}#login .cta{width:100%;margin:10px 0 20px}#login .row{font-size:.91rem}button:disabled{opacity:.6;cursor:wait}
+#login p{margin-top:14px;color:#cbc5c9}#login p.error{color:#ffaf9f}
+.field>label{display:block}.pw{position:relative;margin-top:6px}.pw input{margin-top:0!important;padding-right:48px!important}
+.eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;color:#b9c3d3;border-radius:8px}
+.eye svg{width:21px;height:21px}.eye .off{display:none}.eye[aria-pressed="true"] .on{display:none}.eye[aria-pressed="true"] .off{display:block}.eye:hover{color:#fff}
+.photo{width:100%;display:block;border-radius:12px;max-height:68vh;object-fit:contain;background:black}
 .post{max-width:610px;background:#19191c;margin:18px auto;border-radius:18px;padding:16px;border:1px solid #35353c}.post p{margin:10px 0;overflow-wrap:anywhere}.post small{margin:0 0 12px}
 #group{width:min(100%,360px);margin:12px auto}.post button{padding:10px}.heart{color:#ff6863}
 @media(max-width:700px){header nav{overflow:auto;gap:17px;justify-content:flex-start;padding:0 1px}nav button{white-space:nowrap}#login .row{flex-wrap:wrap}.list>.row{flex-wrap:wrap}}
