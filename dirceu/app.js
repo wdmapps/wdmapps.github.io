@@ -109,9 +109,13 @@ function monthRange(from,to){
  while(m<=to&&guard++<240){out.push(m);m=shiftMonth(m,1)}
  return out
 }
+function firstFeeMonth(s){
+ const since=/^\d{4}-\d{2}-\d{2}$/.test(s.since||'')?s.since:today(),m=since.slice(0,7)
+ return Number(since.slice(8,10))<=Math.min(s.due||1,lastDay(m))?m:shiftMonth(m,1)
+}
 function feeStatusFor(s,m){
  if((s.paid||[]).includes(m))return 'Pago'
- if(s.since&&m<s.since.slice(0,7))return 'Em aberto'
+ if(m<firstFeeMonth(s))return 'Em aberto'
  const cur=month()
  if(m<cur)return 'Em atraso'
  if(m===cur){
@@ -123,8 +127,7 @@ function feeStatusFor(s,m){
 function feeStatus(s){return feeStatusFor(s,month())}
 function isLate(s){
  const cur=month()
- const start=(s.since||today()).slice(0,7)
- if(monthRange(start,shiftMonth(cur,-1)).some(m=>!(s.paid||[]).includes(m)))return true
+ if(monthRange(firstFeeMonth(s),shiftMonth(cur,-1)).some(m=>!(s.paid||[]).includes(m)))return true
  return feeStatusFor(s,cur)==='Em atraso'
 }
 function statusPill(st){return '<span class="pill '+(st==='Pago'?'good':st==='Em atraso'?'late':'warn')+'">'+st+'</span>'}
