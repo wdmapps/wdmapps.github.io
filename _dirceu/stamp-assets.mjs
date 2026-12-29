@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const site = path.resolve(here, '..', 'dirceu')
 const files = ['portal.css', 'gallery.css', 'app.js', 'portal.js']
-const hashOf = file => createHash('sha256').update(readFileSync(path.join(site, file))).digest('hex').slice(0, 10)
+// Normaliza CRLF para LF antes do hash: o GitHub Pages publica os arquivos com
+// quebras LF, então o sufixo precisa ser igual mesmo em checkouts Windows (autocrlf).
+const hashOf = file => createHash('sha256')
+  .update(readFileSync(path.join(site, file), 'utf8').replace(/\r\n/g, '\n'))
+  .digest('hex').slice(0, 10)
 
 let html = readFileSync(path.join(site, 'index.html'), 'utf8')
 const versions = {}
