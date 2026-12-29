@@ -73,12 +73,11 @@ const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTC
 const weekdayOf=iso=>new Date(iso+'T12:00:00').getDay()
 const nowHM=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})
 const DEFAULT_RESULT='Entre com seu e-mail e senha. Primeiro acesso? Use “Primeiro acesso” para criar sua senha.'
-let account='',profile=null,prior=null,rev=0,saving=false,unsub=[],feedStop,likeStops=[],selected,memberJson={}
+let account='',profile=null,prior=null,rev=0,saving=false,unsub=[],memberJson={}
 let authRun=0,pendingUser=null,pendingTimer=null,authNotice=''
-window.unsubscribeWall=()=>{feedStop?.();feedStop=null;likeStops.forEach(f=>f());likeStops=[]}
 function stopPending(){if(pendingTimer){clearInterval(pendingTimer);pendingTimer=null}}
 function oops(e){console.warn(e?.code||'Falha');toast('Operação não concluída. Confira sua conexão e permissão.')}
-function clearSubs(){stopPending();unsub.forEach(stop=>stop());unsub=[];watch.forEach(stop=>stop());watch=[];window.unsubscribeWall?.()}
+function clearSubs(){stopPending();unsub.forEach(stop=>stop());unsub=[];watch.forEach(stop=>stop());watch=[]}
 window.leave=async()=>{document.body.classList.add('locked');$('#access').classList.remove('pending');clearSubs();await signOut(auth);location.reload()}
 async function login(){
  const email=$('#email').value.trim().toLowerCase(),pass=$('#secret').value
@@ -268,7 +267,7 @@ onAuthStateChanged(auth,async user=>{
    const mine=doc(fs,'members',account),m=await getDoc(mine)
    if(run!==authRun)return
    if(!m.exists()){await requestAccess(user);return}
-   profile=m.data();tabs=['Início','Mural'];page=0;$('#history').hidden=true
+   profile=m.data();tabs=['Início'];page=0;$('#history').hidden=true
    watchNotices()
    unsub.push(onSnapshot(mine,s=>{if(!s.exists())return leave();profile=s.data();render()},()=>leave()))
   }
@@ -514,73 +513,4 @@ window.myClasses=()=>{
   return '<div class="row">'+picture(c.picture,c.name,true)+'<div class="fill"><b>'+esc(c.name)+'</b><small>'+c.days.map(x=>days[x]).join(', ')+' • '+esc(c.time)+(c.teacher?' • '+esc(c.teacher):'')+'</small><small>'+c.attendance+' presenças'+(c.i===0&&c.rank?' • '+esc(c.rank):'')+'</small></div><div class="actions">'+(show?'<button type="button" class="secondary" id="miss'+c.i+'" disabled>Consultando…</button>':'')+'<button type="button" class="secondary" onclick="openAbsence('+c.i+')">Avisar falta</button></div></div>'
  }).join('')
  return title('Minhas aulas')+'<h2>Olá, '+esc(profile.name||'aluno')+'!</h2>'+noticesHtml+'<h3>Resumo</h3><div class="cards">'+nextCard+feeCard+gradCard+'</div>'+week+'<h3>Minhas turmas</h3>'+list(classRows,'Não há turmas ativas.')
-}
-
-/* Mural */
-function groups(){return isOwner?db.sports.map((x,i)=>({...x,i})).filter(x=>x.active):profile.classes}
-window.wall=()=>{
- const options=groups()
- if(!options.some(x=>x.i===selected))selected=options[0]?.i
- return title('Mural',isOwner&&options.length?add('Publicar foto','newPhoto()'):'')+(options.length?'<select aria-label="Turma" id="group" onchange="selectGroup(this.value)">'+options.map(s=>'<option value="'+s.i+'" '+(s.i===selected?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select><div id="posts">Carregando…</div><button type="button" class="secondary roll-more" id="morePosts" hidden onclick="morePosts()">Ver mais</button>':'Sem turmas ativas.')
-}
-window.selectGroup=v=>{selected=Number(v);wallLimit=6;render()}
-window.morePosts=()=>{wallLimit+=6;window.loadWall()}
-function stopLikes(){likeStops.forEach(f=>f());likeStops=[]}
-window.unsubscribeWall=()=>{feedStop?.();feedStop=null;stopLikes()}
-window.loadWall=()=>{
- feedStop?.();feedStop=null;stopLikes()
- const area=$('#posts'),i=selected;if(!area)return
- feedStop=onSnapshot(query(items(i,'posts'),orderBy('at','desc'),limit(wallLimit)),r=>{
-  stopLikes()
-  area.innerHTML=r.empty?'<p class="empty">Ainda não há fotos nesta turma.</p>':''
-  const more=$('#morePosts');if(more)more.hidden=r.docs.length<wallLimit
-  for(const d of r.docs){
-   const p=d.data(),item=document.createElement('article');item.className='post'
-   item.innerHTML='<b>CT Dirceu Sanches</b><small>'+esc(p.at?.toDate?.().toLocaleDateString('pt-BR')||'Agora')+'</small><img class="photo" alt="Foto da turma"><p>'+esc(p.caption)+'</p><div class="row"><button type="button" disabled>♡</button></div>'
-   const img=item.querySelector('img');if(/^data:image\/(webp|jpeg|png);base64,/.test(p.image))img.src=p.image
-   const b=item.querySelector('.row button'),likes=collection(d.ref,'likes')
-   likeStops.push(onSnapshot(likes,q=>{
-    const n=q.size
-    if(isOwner){b.disabled=true;b.textContent='♥ '+n+' curtida'+(n===1?'':'s');return}
-    const mine=auth.currentUser?.uid&&q.docs.some(x=>x.id===auth.currentUser.uid)
-    b.disabled=false;b.className=mine?'heart':'';b.textContent=(mine?'♥ Curtido':'♡ Curtir')+' • '+n
-    b.onclick=async()=>{
-     b.disabled=true
-     const like=doc(likes,auth.currentUser.uid)
-     try{if(mine)await deleteDoc(like);else await setDoc(like,{at:serverTimestamp()})}catch(e){b.disabled=false;oops(e)}
-    }
-   },e=>console.warn(e.code||'Curtidas indisponíveis')))
-   if(isOwner){
-    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Excluir foto'
-    remove.onclick=()=>pop('Excluir foto?','<p>Esta publicação sairá do mural da turma.</p>',()=>{modal.close();removePhoto(d.ref)},'Excluir')
-    item.querySelector('.row').append(remove)
-   }
-   area.append(item)
-  }
- },()=>{area.textContent='Não foi possível carregar o mural.'})
-}
-async function removePhoto(r){try{await runTransaction(fs,async tx=>{tx.delete(r);tx.set(logRef(),{...stamp(),action:'Foto removida'})});toast('Foto removida')}catch(e){oops(e)}}
-window.newPhoto=()=>{
- const i=selected
- pop('Publicar em '+db.sports[i].name,'<p>Escolha uma foto autorizada para os alunos desta turma.</p><input type="file" name="pic" required accept="image/jpeg,image/webp,image/png">'+field('Legenda','caption','','text','maxlength="220"')+'<small>As fotos são otimizadas em WebP (até 900 px). O mural exibe as publicações mais recentes da turma.</small>',f=>{publishPhoto(i,f.get('pic'),f.get('caption'))},'Publicar')
-}
-async function publishPhoto(i,file,caption){
- const button=modal.querySelector('.cta');button.disabled=true
- try{
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw Error('photo')
-  const bitmap=await createImageBitmap(file),cv=document.createElement('canvas')
-  let image=''
-  for(const size of [900,760,640,520]){
-   const scale=Math.min(1,size/Math.max(bitmap.width,bitmap.height))
-   cv.width=Math.max(1,Math.round(bitmap.width*scale));cv.height=Math.max(1,Math.round(bitmap.height*scale))
-   cv.getContext('2d').drawImage(bitmap,0,0,cv.width,cv.height)
-   image=cv.toDataURL('image/webp',.72)
-   if(!image.startsWith('data:image/webp'))image=cv.toDataURL('image/jpeg',.72)
-   if(image.length<150000)break
-  }
-  bitmap.close()
-  if(image.length>=320000)throw Error('photo')
-  await runTransaction(fs,async tx=>{tx.set(doc(items(i,'posts')),{image,caption,...stamp()});tx.set(logRef(),{action:'Foto publicada',...stamp()})})
-  modal.close();toast('Foto publicada')
- }catch(e){modal.querySelector('.error').textContent=e.code?'Não foi possível publicar. Confira sua conexão.':'Escolha outra imagem JPG, PNG ou WebP de até 15 MB.'}finally{button.disabled=false}
 }

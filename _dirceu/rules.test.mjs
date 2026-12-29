@@ -59,12 +59,6 @@ async function seedBase() {
     await setDoc(doc(db, 'private', 'setup'), { ownerEmail: OWNER_EMAIL })
     await setDoc(doc(db, 'members', STUDENT_EMAIL), member())
     await setDoc(doc(db, 'members', OTHER_EMAIL), member({ name: 'Outro Aluno', groups: ['1'] }))
-    await setDoc(doc(db, 'groups', '0', 'posts', 'post-1'), {
-      image: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==',
-      caption: 'Aula de hoje',
-      by: ADMIN_UID,
-      at: Timestamp.fromMillis(1700000000000),
-    })
     await setDoc(doc(db, 'notices', 'aviso-base'), {
       title: 'Aviso base',
       body: 'Comunicado de teste',
@@ -92,7 +86,6 @@ test('anônimo e contas não verificadas não acessam dados privados', async () 
   const anon = testEnv.unauthenticatedContext().firestore()
   await assertFails(getDoc(doc(anon, 'private', 'academy')))
   await assertFails(getDoc(doc(anon, 'members', STUDENT_EMAIL)))
-  await assertFails(getDoc(doc(anon, 'groups', '0', 'posts', 'post-1')))
   await assertFails(setDoc(doc(anon, 'audit', 'x'), { action: 'x', by: 'x', at: serverTimestamp() }))
 
   const unverified = dbFor(ADMIN_UID, 'pessoa@example.test', { verified: false })
@@ -105,7 +98,6 @@ test('anônimo e contas não verificadas não acessam dados privados', async () 
 
   const unverifiedStudent = dbFor(STUDENT_UID, STUDENT_EMAIL, { verified: false })
   await assertFails(getDoc(doc(unverifiedStudent, 'members', STUDENT_EMAIL)))
-  await assertFails(getDoc(doc(unverifiedStudent, 'groups', '0', 'posts', 'post-1')))
 })
 
 test('documentos de autorização não são legíveis nem graváveis pelo cliente', async () => {
@@ -229,44 +221,27 @@ test('avisos de falta: aluno matriculado grava só o próprio aviso de hoje; adm
   await assertSucceeds(deleteDoc(future))
 })
 
-test('mural: admin publica e exclui; aluno matriculado lê, curte e descurte', async () => {
+test('mural removido: publicações e curtidas ficam bloqueadas para todos os clientes', async () => {
   const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
   const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
-  const other = dbFor(OTHER_UID, OTHER_EMAIL)
-  const poster = doc(admin, 'groups', '0', 'posts', 'novo')
+  const anon = testEnv.unauthenticatedContext().firestore()
   const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
 
-  await assertFails(getDoc(doc(other, 'groups', '0', 'posts', 'post-1')))
-  await assertSucceeds(getDoc(doc(student, 'groups', '0', 'posts', 'post-1')))
-  await assertSucceeds(getDocs(query(collection(student, 'groups', '0', 'posts'), orderBy('at', 'desc'), limit(10))))
-  await assertFails(getDocs(query(collection(other, 'groups', '0', 'posts'), orderBy('at', 'desc'), limit(10))))
-
-  await assertFails(setDoc(doc(student, 'groups', '0', 'posts', 'aluno'), { image, caption: 'x', by: STUDENT_UID, at: serverTimestamp() }))
-  await assertFails(setDoc(poster, { image: 'data:image/svg+xml;base64,PHN2Zz4=', caption: 'x', by: ADMIN_UID, at: serverTimestamp() }))
-  await assertFails(setDoc(poster, { image: 'data:image/jpeg;base64,abc!', caption: 'x', by: ADMIN_UID, at: serverTimestamp() }))
-  await assertFails(setDoc(poster, { image: 'data:image/jpeg;base64,' + 'A'.repeat(450000), caption: 'x', by: ADMIN_UID, at: serverTimestamp() }))
-  await assertFails(setDoc(poster, { image, caption: 'x'.repeat(221), by: ADMIN_UID, at: serverTimestamp() }))
-  await assertFails(setDoc(poster, { image, caption: 'x', by: ADMIN_UID, at: serverTimestamp(), extra: 1 }))
-  await assertSucceeds(setDoc(poster, { image, caption: 'Novo treino', by: ADMIN_UID, at: serverTimestamp() }))
-
-  const like = doc(student, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID)
-  await assertFails(setDoc(doc(student, 'groups', '0', 'posts', 'nao-existe', 'likes', STUDENT_UID), { at: serverTimestamp() }))
-  await assertFails(setDoc(doc(other, 'groups', '0', 'posts', 'novo', 'likes', OTHER_UID), { at: serverTimestamp() }))
-  await assertFails(setDoc(doc(student, 'groups', '0', 'posts', 'novo', 'likes', 'outro-uid'), { at: serverTimestamp() }))
-  await assertFails(setDoc(like, { at: serverTimestamp(), extra: 1 }))
-  await assertFails(setDoc(like, { at: Timestamp.fromMillis(1) }))
-  await assertSucceeds(setDoc(like, { at: serverTimestamp() }))
-  await assertSucceeds(getDoc(like))
-  await assertSucceeds(getDocs(collection(admin, 'groups', '0', 'posts', 'novo', 'likes')))
-  await assertSucceeds(getDocs(collection(student, 'groups', '0', 'posts', 'novo', 'likes')))
-  await assertFails(getDoc(doc(other, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID)))
-  await assertFails(getDocs(collection(other, 'groups', '0', 'posts', 'novo', 'likes')))
-  await assertFails(setDoc(like, { at: serverTimestamp() }))
-  await assertFails(deleteDoc(doc(other, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID)))
-  await assertSucceeds(deleteDoc(like))
-  await assertFails(getDoc(doc(other, 'groups', '0', 'posts', 'novo')))
-  await assertFails(deleteDoc(doc(student, 'groups', '0', 'posts', 'novo')))
-  await assertSucceeds(deleteDoc(poster))
+  // Mesmo dados antigos gravados fora das regras não podem ser lidos por ninguém.
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore()
+    await setDoc(doc(db, 'groups', '0', 'posts', 'antigo'), { image, caption: 'Antigo', by: ADMIN_UID, at: Timestamp.fromMillis(1) })
+    await setDoc(doc(db, 'groups', '0', 'posts', 'antigo', 'likes', STUDENT_UID), { at: Timestamp.fromMillis(1) })
+  })
+  for (const [nome, db] of [['anônimo', anon], ['admin', admin], ['aluno', student]]) {
+    await assertFails(getDoc(doc(db, 'groups', '0', 'posts', 'antigo')), `${nome} não deveria ler o mural`)
+    await assertFails(getDocs(collection(db, 'groups', '0', 'posts')), `${nome} não deveria listar o mural`)
+    await assertFails(getDoc(doc(db, 'groups', '0', 'posts', 'antigo', 'likes', STUDENT_UID)), `${nome} não deveria ler curtidas`)
+    await assertFails(getDocs(collection(db, 'groups', '0', 'posts', 'antigo', 'likes')), `${nome} não deveria listar curtidas`)
+  }
+  await assertFails(setDoc(doc(admin, 'groups', '0', 'posts', 'novo'), { image, caption: 'x', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(doc(student, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID), { at: serverTimestamp() }))
+  await assertFails(deleteDoc(doc(admin, 'groups', '0', 'posts', 'antigo')))
 })
 
 test('membros aceitam os novos campos opcionais com validação', async () => {

@@ -12,7 +12,7 @@ function waLink(phone,text){
  return 'https://wa.me/'+d+(text?'?text='+encodeURIComponent(text):'')
 }
 const positions=['3.8% 30.65%','36.75% 30.65%','67.15% 30.65%','3.8% 84.8%','36.75% 84.8%']
-const ADMIN_TABS=['Início','Alunos','Modalidades','Mensalidades','Avisos','Mural']
+const ADMIN_TABS=['Início','Alunos','Modalidades','Mensalidades','Avisos']
 let tabs=ADMIN_TABS.slice(), page=2, clock, toastTimer
 function toast(text){const el=$('.notice');if(!el)return;el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',4000)}
 const ICONS={
@@ -20,16 +20,15 @@ const ICONS={
  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.5-3.4 3-5.3 6.2-5.3s5.7 1.9 6.2 5.3"/><path d="M16 5.2a3 3 0 0 1 0 5.8M18.2 14.9c1.8.6 2.8 2.2 3 4.6"/></svg>',
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
  card:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/></svg>',
- megaphone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l9 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/></svg>',
- photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5.2-4.6 3.6 3 2.7-2.3L20 17"/></svg>'
+ megaphone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l9 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/></svg>'
 }
-function tabIcon(t){return t==='Alunos'?ICONS.users:t==='Modalidades'?ICONS.grid:t==='Mensalidades'?ICONS.card:t==='Avisos'?ICONS.megaphone:t==='Mural'?ICONS.photo:ICONS.home}
+function tabIcon(t){return t==='Alunos'?ICONS.users:t==='Modalidades'?ICONS.grid:t==='Mensalidades'?ICONS.card:t==='Avisos'?ICONS.megaphone:ICONS.home}
 function seed(){
  const sports=['Jiu-jítsu','Muay Thai','Defesa pessoal','MMA','Ginástica'].map((name,i)=>({name,active:true,time:['19:00','20:00','17:00','21:00','08:00'][i],teacher:'',days:[],max:20}))
  return {sports,students:[],roll:{},pix:{key:'',holder:''}}
 }
 let db=seed(), isOwner=false, notices=[], requestsCache=[], academyNotices=[], rollCache={}
-let feeMonth=today().slice(0,7), studentQuery='', studentMod='', studentLate=false, wallLimit=6
+let feeMonth=today().slice(0,7), studentQuery='', studentMod='', studentLate=false
 function stopIntro(){clearTimeout(clock);$('.intro').hidden=true}
 function intro(auto=false){
  if(auto&&sessionStorage.getItem('dirceuIntroSeen'))return
@@ -88,7 +87,7 @@ function setPic(id){
 function add(label,fn){return '<button type="button" class="cta" onclick="'+fn+'"><span class="plus">+</span>'+label+'</button>'}
 function title(name,button=''){return '<div class="title"><h1>'+name+'</h1>'+(button?'<div class="actions">'+button+'</div>':'')+'</div>'}
 function list(rows,empty='Nenhum registro.'){return rows?'<div class="list">'+rows+'</div>':'<p class="empty">'+empty+'</p>'}
-function go(p){if(!isOwner && p>1)return;page=p;render();window.scrollTo(0,0)}
+function go(p){if(!isOwner && p!==0)return;page=p;render();window.scrollTo(0,0)}
 const days=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
 const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
 const month=()=>today().slice(0,7)
@@ -145,12 +144,12 @@ function copyPix(){const k=$('#pixKey')?.textContent?.trim();if(k)copyText(k,'Ch
 function copyPixData(key,holder){copyText(key+(holder?' — '+holder:''),'Chave Pix copiada')}
 
 function render(){
- window.unsubscribeWall?.()
- $('nav').innerHTML=tabs.map((t,i)=>'<button type="button" class="'+(page===i?'on':'')+'" data-tab="'+esc(t)+'" onclick="go('+i+')"><span class="ico">'+tabIcon(t)+'</span><span class="lbl">'+esc(t)+'</span></button>').join('')
+ const many=tabs.length>1
+ document.body.classList.toggle('no-tabs',!many)
+ $('nav').innerHTML=many?tabs.map((t,i)=>'<button type="button" class="'+(page===i?'on':'')+'" data-tab="'+esc(t)+'" onclick="go('+i+')"><span class="ico">'+tabIcon(t)+'</span><span class="lbl">'+esc(t)+'</span></button>').join(''):''
  $('#local').textContent=isOwner?'CT Dirceu Sanches • Administração':'CT Dirceu Sanches • Área do aluno'
- $('main').innerHTML=isOwner?[home,students,sports,fees,noticesView,wall][page]():[myClasses,wall][page]()
+ $('main').innerHTML=isOwner?[home,students,sports,fees,noticesView][page]():myClasses()
  if(!isOwner&&page===0)window.afterRender?.()
- if(page===(isOwner?5:1))loadWall()
 }
 function sports(){
  let active='',inactive=''

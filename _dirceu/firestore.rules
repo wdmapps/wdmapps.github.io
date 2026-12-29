@@ -144,24 +144,5 @@ service cloud.firestore {
       allow create, update: if enrolled(g) && (key == request.auth.uid || isScheduledKey(key, request.auth.uid)) && validAbsence(key);
       allow delete: if enrolled(g) && (key == request.auth.uid || isScheduledKey(key, request.auth.uid));
     }
-    match /groups/{g}/posts/{post} {
-      allow read: if admin() || enrolled(g);
-      allow create: if admin()
-        && request.resource.data.keys().hasOnly(['image','caption','by','at'])
-        && request.resource.data.image is string
-        && request.resource.data.image.size() < 450000
-        && request.resource.data.image.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
-        && request.resource.data.caption is string && request.resource.data.caption.size() <= 220
-        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
-      allow delete: if admin();
-      match /likes/{uid} {
-        allow get: if admin() || (enrolled(g) && uid == request.auth.uid);
-        allow list: if admin() || enrolled(g);
-        allow create: if enrolled(g) && uid == request.auth.uid
-          && exists(/databases/$(database)/documents/groups/$(g)/posts/$(post))
-          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
-        allow delete: if enrolled(g) && uid == request.auth.uid;
-      }
-    }
   }
 }

@@ -13,6 +13,7 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 
 - O cadastro do titular no primeiro acesso é liberado por `/private/setup` com o campo `ownerEmail` (e-mail em minúsculas), criado pelo Console ou Admin SDK. Depois que a conta existir e o e-mail estiver confirmado, copie o UID de Authentication para `/admins/{uid}` e remova `/private/setup`.
 - `/admins/{uid}` e `/private/setup` têm `allow read, write: if false` para clientes. `exists()`/`get()` nas regras continuam funcionando.
+- O antigo mural foi removido do portal: não há mais abas nem telas de mural, e `/groups/{g}/posts` e curtidas (`/likes`) ficam sem regra de acesso (negação padrão para todos os clientes).
 - Nunca grave e-mails, UIDs ou senhas de administradores neste repositório público. Os testes usam apenas domínios fictícios (`example.test`).
 
 ## Modelo de dados
@@ -25,7 +26,6 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 - `/audit/{id}`: registro das últimas alterações (admin lê; criação validada com `by`/`at`).
 - `/groups/{g}/roll/{AAAA-MM-DD}`: chamada do dia (`present` com os índices dos alunos presentes, `by`, `at`). Antes ficava em `private/academy.payload.roll`; na primeira abertura do admin o histórico legado é migrado em lotes de 400 para as subcoleções e removido do payload.
 - `/groups/{g}/absences/{key}`: avisos de falta. `key = uid` para a data de hoje e `key = uid_AAAA-MM-DD` para faltas futuras (até 15 dias à frente, fuso de São Paulo).
-- `/groups/{g}/posts/{post}` e `/groups/{g}/posts/{post}/likes/{uid}`: mural (imagem WebP/JPEG/PNG em data URL, legenda, autor) e curtidas. Alunos da modalidade (`enrolled(g)`) leem as curtidas de todos e gerenciam apenas a própria curtida.
 
 ## Authentication
 
@@ -56,6 +56,6 @@ Requisitos: Node 22+, Java 21+, Firebase CLI e os pacotes `firebase` e `@firebas
     cd _dirceu
     firebase emulators:exec --project demo-dirceu --only firestore "node rules.test.mjs"
 
-Os testes cobrem: anônimo/não verificado, admin por `/admins/{uid}`, titular por `/private/setup`, validação de `private/academy`, auditoria, matrículas (incluindo listagem admin de `/members`), leitura da própria matrícula, avisos, solicitações de acesso, chamada em subcoleção, faltas (hoje e futuras), mural, curtidas e bloqueios de escrita.
+Os testes cobrem: anônimo/não verificado, admin por `/admins/{uid}`, titular por `/private/setup`, validação de `private/academy`, auditoria, matrículas (incluindo listagem admin de `/members`), leitura da própria matrícula, avisos, solicitações de acesso, chamada em subcoleção, faltas (hoje e futuras), bloqueios de escrita e a negação de leitura/escrita do antigo mural (`posts` e curtidas).
 
-Os fluxos de interface (cadastro, confirmação de e-mail, login, "Manter conectado", recuperação/alteração de senha, painel administrativo com as seis abas, mensalidades por competência e Pix, avisos, mural com curtidas, migração do histórico legado, solicitação/aprovação/recusa de acesso, área do aluno e avisos de falta) são validados por um E2E Playwright executado à parte, fora do repositório, contra os emuladores Auth + Firestore. Um smoke de produção verifica ainda `index.html`, manifest, service worker, ícones, hashes de cache, ausência de dados administrativos em arquivos públicos e 404 de `/_dirceu/...`.
+Os fluxos de interface (cadastro, confirmação de e-mail, login, "Manter conectado", recuperação/alteração de senha, painel administrativo com as cinco abas, mensalidades por competência e Pix, avisos, migração do histórico legado, solicitação/aprovação/recusa de acesso, área do aluno e avisos de falta) são validados por um E2E Playwright executado à parte, fora do repositório, contra os emuladores Auth + Firestore. Um smoke de produção verifica ainda `index.html`, manifest, service worker, ícones, hashes de cache, ausência de dados administrativos em arquivos públicos e 404 de `/_dirceu/...`.
