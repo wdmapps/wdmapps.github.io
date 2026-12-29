@@ -1,0 +1,67 @@
+// Gerado por _dirceu/stamp-assets.mjs — não edite manualmente.
+const V = '15e533b033'
+const CACHE = 'dirceu-' + V
+const ASSETS = [
+  "./",
+  "index.html",
+  "portal.css?v=d4df0b9e57",
+  "gallery.css?v=2f9b7a8f5b",
+  "app.js?v=002055d41a",
+  "portal.js?v=900953b928",
+  "manifest.webmanifest",
+  "logod.webp",
+  "arte.webp",
+  "galeria.webp",
+  "favicon.ico",
+  "favicon-32.png",
+  "icon-192.png",
+  "icon-512.png",
+  "icon-maskable-512.png",
+  "apple-touch-icon.png"
+]
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
+  )
+})
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  )
+})
+
+self.addEventListener('fetch', event => {
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== location.origin) return
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone()
+            caches.open(CACHE).then(cache => cache.put('index.html', copy))
+          }
+          return response
+        })
+        .catch(() => caches.match('index.html').then(hit => hit || caches.match('./')))
+    )
+    return
+  }
+  event.respondWith(
+    caches.match(request).then(hit => hit || fetch(request).then(response => {
+      if (response && response.ok && response.type === 'basic') {
+        const copy = response.clone()
+        caches.open(CACHE).then(cache => cache.put(request, copy))
+      }
+      return response
+    }))
+  )
+})

@@ -65,6 +65,12 @@ async function seedBase() {
       by: ADMIN_UID,
       at: Timestamp.fromMillis(1700000000000),
     })
+    await setDoc(doc(db, 'notices', 'aviso-base'), {
+      title: 'Aviso base',
+      body: 'Comunicado de teste',
+      by: ADMIN_UID,
+      at: Timestamp.fromMillis(1700000000000),
+    })
   })
 }
 
@@ -174,6 +180,7 @@ test('aluno lê apenas a própria matrícula e não escreve membros', async () =
   await assertFails(setDoc(doc(student, 'members', STUDENT_EMAIL), member({ paid: ['2026-12'] })))
   await assertFails(deleteDoc(doc(student, 'members', STUDENT_EMAIL)))
   await assertSucceeds(getDoc(doc(dbFor(ADMIN_UID, 'pessoa@example.test'), 'members', STUDENT_EMAIL)))
+  await assertSucceeds(getDocs(collection(dbFor(ADMIN_UID, 'pessoa@example.test'), 'members')))
 })
 
 test('avisos de falta: aluno matriculado grava só o próprio aviso de hoje; admin lista', async () => {
@@ -198,6 +205,28 @@ test('avisos de falta: aluno matriculado grava só o próprio aviso de hoje; adm
   await assertSucceeds(getDoc(doc(admin, 'groups', '0', 'absences', STUDENT_UID)))
   await assertFails(deleteDoc(doc(other, 'groups', '0', 'absences', STUDENT_UID)))
   await assertSucceeds(deleteDoc(own))
+
+  // Avisos para os próximos dias: chave uid_AAAA-MM-DD + campo date.
+  const tomorrow = Timestamp.fromMillis(today.toMillis() + 86400000)
+  const dateStr = tomorrow.toDate().toISOString().slice(0, 10)
+  const futureKey = `${STUDENT_UID}_${dateStr}`
+  const future = doc(student, 'groups', '0', 'absences', futureKey)
+  const farDay = Timestamp.fromMillis(today.toMillis() + 20 * 86400000)
+  const farStr = farDay.toDate().toISOString().slice(0, 10)
+  const far = doc(student, 'groups', '0', 'absences', `${STUDENT_UID}_${farStr}`)
+
+  await assertFails(setDoc(doc(other, 'groups', '0', 'absences', `${OTHER_UID}_${dateStr}`), { email: OTHER_EMAIL, at: serverTimestamp(), day: tomorrow, date: dateStr }))
+  await assertFails(setDoc(doc(student, 'groups', '0', 'absences', `${STUDENT_UID}_${dateStr}`), { email: STUDENT_EMAIL, at: serverTimestamp(), day: tomorrow }))
+  await assertFails(setDoc(doc(student, 'groups', '0', 'absences', `${STUDENT_UID}_${dateStr}`), { email: STUDENT_EMAIL, at: serverTimestamp(), day: tomorrow, date: farStr }))
+  await assertFails(setDoc(doc(student, 'groups', '0', 'absences', `${STUDENT_UID}_${dateStr}`), { email: STUDENT_EMAIL, at: serverTimestamp(), day: tomorrow, date: dateStr, extra: 1 }))
+  await assertFails(setDoc(future, { email: STUDENT_EMAIL, at: serverTimestamp(), day: yesterday, date: dateStr }))
+  await assertFails(setDoc(far, { email: STUDENT_EMAIL, at: serverTimestamp(), day: farDay, date: farStr }))
+  await assertSucceeds(setDoc(future, { email: STUDENT_EMAIL, at: serverTimestamp(), day: tomorrow, date: dateStr }))
+  await assertSucceeds(getDoc(future))
+  await assertFails(getDoc(doc(other, 'groups', '0', 'absences', futureKey)))
+  await assertSucceeds(getDocs(query(collection(admin, 'groups', '0', 'absences'), where('day', '>=', today))))
+  await assertFails(deleteDoc(doc(other, 'groups', '0', 'absences', futureKey)))
+  await assertSucceeds(deleteDoc(future))
 })
 
 test('mural: admin publica e exclui; aluno matriculado lê, curte e descurte', async () => {
@@ -229,12 +258,119 @@ test('mural: admin publica e exclui; aluno matriculado lê, curte e descurte', a
   await assertSucceeds(setDoc(like, { at: serverTimestamp() }))
   await assertSucceeds(getDoc(like))
   await assertSucceeds(getDocs(collection(admin, 'groups', '0', 'posts', 'novo', 'likes')))
+  await assertSucceeds(getDocs(collection(student, 'groups', '0', 'posts', 'novo', 'likes')))
   await assertFails(getDoc(doc(other, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID)))
-  await assertFails(getDocs(collection(student, 'groups', '0', 'posts', 'novo', 'likes')))
+  await assertFails(getDocs(collection(other, 'groups', '0', 'posts', 'novo', 'likes')))
   await assertFails(setDoc(like, { at: serverTimestamp() }))
   await assertFails(deleteDoc(doc(other, 'groups', '0', 'posts', 'novo', 'likes', STUDENT_UID)))
   await assertSucceeds(deleteDoc(like))
   await assertFails(getDoc(doc(other, 'groups', '0', 'posts', 'novo')))
   await assertFails(deleteDoc(doc(student, 'groups', '0', 'posts', 'novo')))
   await assertSucceeds(deleteDoc(poster))
+})
+
+test('membros aceitam os novos campos opcionais com validação', async () => {
+  const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
+  const full = member({
+    phone: '(11) 99999-0000',
+    birth: '1995-04-12',
+    emergency: 'Maria • (11) 98888-7777',
+    pix: { key: 'pix@example.test', holder: 'CT Teste' },
+    payLog: { '2026-12': '2026-12-10' },
+    rank: 'Azul, 1º grau',
+    since: '2026-01-10',
+    gradCount: 12,
+  })
+  await assertSucceeds(setDoc(doc(admin, 'members', 'completo@example.test'), full))
+  await assertFails(setDoc(doc(admin, 'members', 'x1@example.test'), { ...full, phone: 11999990000 }))
+  await assertFails(setDoc(doc(admin, 'members', 'x2@example.test'), { ...full, birth: 'x'.repeat(11) }))
+  await assertFails(setDoc(doc(admin, 'members', 'x3@example.test'), { ...full, pix: { key: 'k', holder: 'h', extra: 1 } }))
+  await assertFails(setDoc(doc(admin, 'members', 'x4@example.test'), { ...full, payLog: ['2026-12'] }))
+  await assertFails(setDoc(doc(admin, 'members', 'x5@example.test'), { ...full, gradCount: -1 }))
+  await assertFails(setDoc(doc(admin, 'members', 'x6@example.test'), { ...full, unknown: true }))
+  const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
+  await assertSucceeds(getDoc(doc(student, 'members', STUDENT_EMAIL)))
+})
+
+test('comunicados: admin publica/edita/exclui; aluno matriculado lê; estranhos não', async () => {
+  const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
+  const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
+  const outsider = dbFor('other-1', 'estranho@example.test')
+  const notice = doc(admin, 'notices', 'aviso-1')
+
+  await assertFails(getDocs(collection(outsider, 'notices')))
+  await assertFails(setDoc(doc(student, 'notices', 'aluno'), { title: 'Aviso', body: 'x', by: STUDENT_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: '', body: 'x', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: 'x'.repeat(81), body: 'x', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: 'Aviso', body: '', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: 'Aviso', body: 'x'.repeat(1001), by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: 'Aviso', body: 'x', by: 'outro', at: serverTimestamp() }))
+  await assertFails(setDoc(notice, { title: 'Aviso', body: 'x', by: ADMIN_UID, at: Timestamp.fromMillis(1) }))
+  await assertFails(setDoc(notice, { title: 'Aviso', body: 'x', by: ADMIN_UID, at: serverTimestamp(), extra: 1 }))
+  await assertSucceeds(setDoc(notice, { title: 'Aviso', body: 'Sem aula amanhã', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertSucceeds(getDocs(query(collection(student, 'notices'), orderBy('at', 'desc'), limit(40))))
+  await assertSucceeds(getDocs(query(collection(admin, 'notices'), orderBy('at', 'desc'), limit(40))))
+  await assertFails(getDoc(doc(outsider, 'notices', 'aviso-1')))
+  await assertFails(updateDoc(doc(student, 'notices', 'aviso-1'), { body: 'outro' }))
+  await assertFails(deleteDoc(doc(student, 'notices', 'aviso-1')))
+  await assertSucceeds(updateDoc(notice, { title: 'Novo título', body: 'Atualizado', by: ADMIN_UID, at: serverTimestamp() }))
+  await assertSucceeds(deleteDoc(notice))
+})
+
+test('solicitações de acesso: e-mail verificado grava a própria; admin lista e exclui', async () => {
+  const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
+  const unverified = dbFor(STUDENT_UID, STUDENT_EMAIL, { verified: false })
+  const google = dbFor(STUDENT_UID, STUDENT_EMAIL, { provider: 'google.com' })
+  const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
+  const outsider = dbFor('other-1', 'outro@example.test')
+  const req = doc(student, 'requests', STUDENT_EMAIL)
+  const valid = { name: 'Aluno Teste', phone: '(11) 99999-0000', message: 'Quero treinar', email: STUDENT_EMAIL, by: STUDENT_UID, at: serverTimestamp() }
+
+  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'requests', STUDENT_EMAIL)))
+  await assertFails(getDoc(doc(outsider, 'requests', STUDENT_EMAIL)))
+  await assertFails(getDocs(collection(student, 'requests')))
+  await assertSucceeds(getDocs(collection(admin, 'requests')))
+  await assertFails(setDoc(req, { ...valid, email: OTHER_EMAIL }))
+  await assertFails(setDoc(req, { ...valid, by: 'outro' }))
+  await assertFails(setDoc(req, { ...valid, phone: '123' }))
+  await assertFails(setDoc(req, { ...valid, name: '' }))
+  await assertFails(setDoc(req, { ...valid, message: 'x'.repeat(401) }))
+  await assertFails(setDoc(req, { ...valid, at: Timestamp.fromMillis(1) }))
+  await assertFails(setDoc(req, { ...valid, extra: 1 }))
+  await assertFails(setDoc(doc(unverified, 'requests', STUDENT_EMAIL), valid))
+  await assertFails(setDoc(doc(google, 'requests', STUDENT_EMAIL), valid))
+  await assertFails(setDoc(doc(student, 'requests', OTHER_EMAIL), valid))
+  await assertSucceeds(setDoc(req, valid))
+  await assertSucceeds(getDoc(req))
+  await assertSucceeds(getDoc(doc(admin, 'requests', STUDENT_EMAIL)))
+  await assertSucceeds(updateDoc(req, { name: 'Aluno Atualizado', phone: '(11) 98888-7777', message: '', email: STUDENT_EMAIL, by: STUDENT_UID, at: serverTimestamp() }))
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'requests', OTHER_EMAIL), { name: 'Outro', phone: '(11) 99999-0000', message: '', email: OTHER_EMAIL, by: OTHER_UID, at: Timestamp.fromMillis(1) })
+  })
+  await assertFails(getDoc(doc(student, 'requests', OTHER_EMAIL)))
+  await assertFails(deleteDoc(doc(student, 'requests', OTHER_EMAIL)))
+  await assertSucceeds(deleteDoc(doc(admin, 'requests', OTHER_EMAIL)))
+  await assertSucceeds(deleteDoc(req))
+})
+
+test('histórico de chamadas em subcoleção: somente admin lê e grava com validação', async () => {
+  const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
+  const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
+  const call = doc(admin, 'groups', '0', 'roll', '2026-12-29')
+  const valid = { present: [0, 2], by: ADMIN_UID, at: serverTimestamp() }
+
+  await assertFails(getDoc(doc(student, 'groups', '0', 'roll', '2026-12-29')))
+  await assertFails(setDoc(doc(student, 'groups', '0', 'roll', '2026-12-29'), valid))
+  await assertFails(setDoc(doc(admin, 'groups', '0', 'roll', 'data-invalida'), valid))
+  await assertFails(setDoc(call, { ...valid, by: 'outro' }))
+  await assertFails(setDoc(call, { ...valid, present: '0,1' }))
+  await assertFails(setDoc(call, { ...valid, at: Timestamp.fromMillis(1) }))
+  await assertFails(setDoc(call, { ...valid, extra: 1 }))
+  await assertSucceeds(setDoc(call, valid))
+  await assertSucceeds(getDoc(call))
+  await assertSucceeds(getDocs(collection(admin, 'groups', '0', 'roll')))
+  await assertFails(getDocs(collection(student, 'groups', '0', 'roll')))
+  await assertSucceeds(updateDoc(call, { present: [0, 1, 2], by: ADMIN_UID, at: serverTimestamp() }))
+  await assertFails(deleteDoc(doc(student, 'groups', '0', 'roll', '2026-12-29')))
+  await assertSucceeds(deleteDoc(call))
 })

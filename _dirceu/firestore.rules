@@ -16,8 +16,14 @@ service cloud.firestore {
           && email() == get(/databases/$(database)/documents/private/setup).data.ownerEmail)
       );
     }
+    function member() {
+      return verified() && exists(/databases/$(database)/documents/members/$(email()));
+    }
     function enrolled(g) {
       return verified() && g in get(/databases/$(database)/documents/members/$(email())).data.groups;
+    }
+    function emailId(id) {
+      return id.size() <= 180 && id == id.lower() && id.matches('^[^@]+@[^@]+$');
     }
     function validAcademy() {
       let d = request.resource.data;
@@ -28,16 +34,61 @@ service cloud.firestore {
     }
     function validMember() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['name','fee','due','paid','groups','classes'])
+      return d.keys().hasOnly(['name','fee','due','paid','groups','classes','phone','birth','emergency','pix','payLog','rank','since','gradCount'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 150
         && d.fee is number && d.fee >= 0 && d.fee <= 99999
         && d.due is int && d.due >= 1 && d.due <= 31
         && d.paid is list && d.paid.size() <= 1200
         && d.groups is list && d.groups.size() <= 50
-        && d.classes is list && d.classes.size() == d.groups.size();
+        && d.classes is list && d.classes.size() == d.groups.size()
+        && (!d.keys().hasAny(['phone']) || (d.phone is string && d.phone.size() <= 40))
+        && (!d.keys().hasAny(['birth']) || (d.birth is string && d.birth.size() <= 10))
+        && (!d.keys().hasAny(['emergency']) || (d.emergency is string && d.emergency.size() <= 150))
+        && (!d.keys().hasAny(['pix']) || (d.pix is map
+          && d.pix.keys().hasOnly(['key','holder'])
+          && d.pix.key is string && d.pix.key.size() <= 200
+          && d.pix.holder is string && d.pix.holder.size() <= 120))
+        && (!d.keys().hasAny(['payLog']) || (d.payLog is map && d.payLog.size() <= 1200))
+        && (!d.keys().hasAny(['rank']) || (d.rank is string && d.rank.size() <= 60))
+        && (!d.keys().hasAny(['since']) || (d.since is string && d.since.size() <= 10))
+        && (!d.keys().hasAny(['gradCount']) || (d.gradCount is int && d.gradCount >= 0 && d.gradCount <= 100000));
     }
-    function memberId(id) {
-      return id.size() <= 180 && id == id.lower() && id.matches('^[^@]+@[^@]+$');
+    function validNotice() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['title','body','by','at'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 1000
+        && d.by == request.auth.uid && d.at == request.time;
+    }
+    function validRequest() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name','phone','message','email','by','at'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 24
+        && d.message is string && d.message.size() <= 400
+        && d.email == email() && d.by == request.auth.uid && d.at == request.time;
+    }
+    function todayStart() {
+      return (request.time - duration.value(3, 'h')).date();
+    }
+    function isScheduledKey(key, uid) {
+      return key.size() > uid.size() + 1
+        && key.matches('^' + uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function validAbsence(key) {
+      let d = request.resource.data;
+      let today = todayStart();
+      return d.email == email() && d.at == request.time
+        && d.day is timestamp
+        && ((key == request.auth.uid
+              && d.keys().hasOnly(['email','at','day'])
+              && d.day == today)
+          || (isScheduledKey(key, request.auth.uid)
+              && d.keys().hasOnly(['email','at','day','date'])
+              && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+              && key == request.auth.uid + '_' + d.date
+              && d.day >= today
+              && d.day <= today + duration.value(16, 'd')));
     }
 
     match /admins/{uid} {
@@ -61,18 +112,37 @@ service cloud.firestore {
     }
     match /members/{id} {
       allow get: if admin() || (verified() && id == email());
-      allow create, update: if admin() && memberId(id) && validMember();
+      allow list: if admin();
+      allow create, update: if admin() && emailId(id) && validMember();
+      allow delete: if admin();
+    }
+    match /notices/{id} {
+      allow read: if admin() || member();
+      allow create, update: if admin() && validNotice();
+      allow delete: if admin();
+    }
+    match /requests/{id} {
+      allow get: if admin() || (verified() && id == email());
+      allow list: if admin();
+      allow create, update: if verified() && id == email() && emailId(id) && validRequest();
+      allow delete: if admin() || (verified() && id == email());
+    }
+    match /groups/{g}/roll/{date} {
+      allow read: if admin();
+      allow create, update: if admin()
+        && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['present','by','at'])
+        && request.resource.data.present is list
+        && request.resource.data.present.size() <= 1000
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
       allow delete: if admin();
     }
     match /groups/{g}/absences/{key} {
       allow list: if admin();
-      allow get: if admin() || (enrolled(g) && key == request.auth.uid);
-      allow create, update: if enrolled(g) && key == request.auth.uid
-        && request.resource.data.keys().hasOnly(['email','at','day'])
-        && request.resource.data.email == email() && request.resource.data.at == request.time
-        && request.resource.data.day is timestamp
-        && request.resource.data.day == (request.time - duration.value(3,'h')).date();
-      allow delete: if enrolled(g) && key == request.auth.uid;
+      allow get: if admin() || (enrolled(g) && (key == request.auth.uid || isScheduledKey(key, request.auth.uid)));
+      allow create, update: if enrolled(g) && (key == request.auth.uid || isScheduledKey(key, request.auth.uid)) && validAbsence(key);
+      allow delete: if enrolled(g) && (key == request.auth.uid || isScheduledKey(key, request.auth.uid));
     }
     match /groups/{g}/posts/{post} {
       allow read: if admin() || enrolled(g);
@@ -86,7 +156,7 @@ service cloud.firestore {
       allow delete: if admin();
       match /likes/{uid} {
         allow get: if admin() || (enrolled(g) && uid == request.auth.uid);
-        allow list: if admin();
+        allow list: if admin() || enrolled(g);
         allow create: if enrolled(g) && uid == request.auth.uid
           && exists(/databases/$(database)/documents/groups/$(g)/posts/$(post))
           && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
