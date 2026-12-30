@@ -1,14 +1,14 @@
 // Gerado por _dirceu/stamp-assets.mjs — não edite manualmente.
-const V = '38214e6c05'
+const V = '4c3820d0a1'
 const CACHE = 'dirceu-' + V
 const ASSETS = [
   "./",
   "index.html",
-  "portal.css?v=797b5e6c39",
+  "portal.css?v=cd3ce4ea87",
   "gallery.css?v=c883c971d4",
   "finance.js?v=ef29c33615",
   "whatsapp.js?v=bec9263400",
-  "app.js?v=0666f9f599",
+  "app.js?v=8f719d9498",
   "portal.js?v=4d32e508c3",
   "manifest.webmanifest",
   "logod.webp",

@@ -110,6 +110,11 @@ body.locked>:not(#access):not(dialog),body.locked>dialog:not([open]),body:not(.l
 #login .keep{display:flex;align-items:center;gap:10px;margin:2px 0 4px;font-size:.93rem;color:#dcdce3;font-weight:500;cursor:pointer}
 #login p,#pending p,#force p{margin-top:14px;color:#cbc5c9}
 #login p.error,#pending p.error,#force p.error{color:#ffaf9f}
+#installApp{width:100%;margin-top:16px}
+#installApp[hidden]{display:none}
+#installApp svg,#installHelp li::marker{color:var(--lime)}
+#installHelp{margin:12px 0 0;padding:0 0 0 24px;font-size:.94rem;color:#e6e6ec}
+#installHelp li+li{margin-top:6px}
 #force .actions{justify-content:center;margin-top:12px}
 #force .actions .secondary{width:100%}
 #login .help{margin-top:16px;padding-top:14px;border-top:1px solid #2e2a2e;font-size:.87rem;text-align:center;color:#b9b3b8}

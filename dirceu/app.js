@@ -292,6 +292,70 @@ function exportCsv(){
 }
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{const v=[...document.querySelectorAll('link[rel=stylesheet][href*="?v="],script[src*="?v="]')].map(e=>new URL(e.getAttribute('href')||e.getAttribute('src'),location.href).searchParams.get('v')).filter(Boolean).join('-');navigator.serviceWorker.register('sw.js'+(v?'?v='+v:''),{updateViaCache:'none'}).catch(()=>{})})
 
+function setupInstall(){
+ const button=$('#installApp'),help=$('#installHelp')
+ if(!button||!help)return
+ const standalone=window.matchMedia('(display-mode: standalone)')
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+ const android=/Android/i.test(navigator.userAgent)
+ let pending=null,installed=false
+ function showHelp(visible){
+  button.setAttribute('aria-expanded',String(visible))
+  help.hidden=!visible
+  if(!visible)return
+  const steps=ios?[
+   'Abra este site no Safari e toque em Compartilhar.',
+   'Escolha “Adicionar à Tela de Início”.',
+   'Se aparecer “Abrir como App da Web”, ative a opção. Toque em Adicionar.'
+  ]:android?[
+   'Abra este site no Chrome e toque nos três pontos (⋮).',
+   'Escolha “Instalar e criar atalho” ou “Adicionar à tela inicial”.',
+   'Toque em Instalar. Se só aparecer “Criar atalho”, use essa opção para abrir o site pela tela inicial.'
+  ]:[
+   'Abra este site no Chrome ou no Edge.',
+   'Clique no ícone de instalação na barra de endereço ou procure a opção de instalar no menu do navegador.'
+  ]
+  help.replaceChildren(...steps.map(text=>{
+   const item=document.createElement('li')
+   item.textContent=text
+   return item
+  }))
+  help.scrollIntoView({block:'nearest'})
+ }
+ function refresh(){
+  button.hidden=installed||standalone.matches||!!navigator.standalone||!(ios||android||pending)
+  if(button.hidden)showHelp(false)
+ }
+ function finish(){
+  installed=true
+  pending=null
+  refresh()
+ }
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  pending=event
+  refresh()
+ })
+ window.addEventListener('appinstalled',finish)
+ standalone.addEventListener?.('change',refresh)
+ button.addEventListener('click',async()=>{
+  if(!pending){showHelp(help.hidden);return}
+  const request=pending
+  pending=null
+  showHelp(false)
+  try{
+   await request.prompt()
+   const choice=await request.userChoice
+   if(choice.outcome==='accepted')finish()
+   else refresh()
+  }catch{
+   if(!button.hidden)showHelp(true)
+  }
+ })
+ refresh()
+}
+document.addEventListener('DOMContentLoaded',setupInstall,{once:true})
+
 function direct(j){
  previewMessage(j,`Olá, ${firstName(db.students[j])}! Tudo bem? Aqui é do CT Dirceu Sanches. `)
 }
