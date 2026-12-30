@@ -1,12 +1,12 @@
 /* Forca WDM — service worker gerado automaticamente no build. */
-const VERSION = 'forca-wdm-d8db6c67e4dd';
+const VERSION = 'forca-wdm-e6561cd9cfa1';
 const CACHE_PREFIX = 'forca-wdm-';
 const LEGACY_PREFIX = 'forca-arcana-';
 const PRECACHE = [
   "./",
   "./assets/cinzel-latin-700-normal-T8u2Zdor.woff2",
   "./assets/cinzel-latin-800-normal-C3NGW-SI.woff2",
-  "./assets/index-CiCFFt2-.js",
+  "./assets/index-CD3I1vhg.js",
   "./assets/outfit-latin-ext-wght-normal-SnuOLvxJ.woff2",
   "./assets/outfit-latin-wght-normal-DvKvCyLK.woff2",
   "./assets/style-C7hPUKwj.css",
