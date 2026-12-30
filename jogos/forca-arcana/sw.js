@@ -1,14 +1,15 @@
-/* Forca Arcana — service worker gerado automaticamente no build. */
-const VERSION = 'forca-arcana-334d01e393ef';
-const CACHE_PREFIX = 'forca-arcana-';
+/* Forca WDM — service worker gerado automaticamente no build. */
+const VERSION = 'forca-wdm-d8db6c67e4dd';
+const CACHE_PREFIX = 'forca-wdm-';
+const LEGACY_PREFIX = 'forca-arcana-';
 const PRECACHE = [
   "./",
   "./assets/cinzel-latin-700-normal-T8u2Zdor.woff2",
   "./assets/cinzel-latin-800-normal-C3NGW-SI.woff2",
-  "./assets/index-DSEEKXrn.js",
+  "./assets/index-CiCFFt2-.js",
   "./assets/outfit-latin-ext-wght-normal-SnuOLvxJ.woff2",
   "./assets/outfit-latin-wght-normal-DvKvCyLK.woff2",
-  "./assets/style-UMn0qz9t.css",
+  "./assets/style-C7hPUKwj.css",
   "./icons/apple-touch-icon.png",
   "./icons/favicon-64.png",
   "./icons/icon-192.png",
@@ -31,7 +32,11 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(
       keys
-        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== VERSION)
+        .filter(
+          (key) =>
+            (key.startsWith(CACHE_PREFIX) || key.startsWith(LEGACY_PREFIX)) &&
+            key !== VERSION
+        )
         .map((key) => caches.delete(key))
     );
     await self.clients.claim();

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-labelledby="title desc">
-<title id="title">Forca Arcana</title>
+<title id="title">Forca WDM</title>
 <desc id="desc">Boneco de madeira iluminado na forca, sobre uma ilha flutuante mágica à noite, com lua, lanternas, monólitos rúnicos e cristais.</desc>
 <defs>
  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#030711"/><stop offset=".55" stop-color="#071a30"/><stop offset="1" stop-color="#0f3148"/></linearGradient>
@@ -236,6 +236,6 @@
 
 <rect y="300" width="640" height="100" fill="url(#shade)"/>
 <text x="29" y="350" fill="#8ee4ff" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="700" letter-spacing="3.1">WDM // O ENIGMA DA ILHA</text>
-<text x="28" y="386" fill="#02060f" opacity=".7" font-family="Georgia, 'Times New Roman', serif" font-size="35" font-weight="700" letter-spacing="2.2">FORCA ARCANA</text>
-<text x="27" y="383" fill="#ffd98a" font-family="Georgia, 'Times New Roman', serif" font-size="35" font-weight="700" letter-spacing="2.2">FORCA ARCANA</text>
+<text x="28" y="386" fill="#02060f" opacity=".7" font-family="Georgia, 'Times New Roman', serif" font-size="35" font-weight="700" letter-spacing="2.2">FORCA WDM</text>
+<text x="27" y="383" fill="#ffd98a" font-family="Georgia, 'Times New Roman', serif" font-size="35" font-weight="700" letter-spacing="2.2">FORCA WDM</text>
 </svg>
