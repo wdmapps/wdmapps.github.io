@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const site = path.resolve(here, '..', 'dirceu')
-const files = ['portal.css', 'gallery.css', 'app.js', 'portal.js']
+const files = ['portal.css', 'gallery.css', 'finance.js', 'whatsapp.js', 'app.js', 'portal.js']
 // Normaliza CRLF para LF antes do hash: o GitHub Pages publica os arquivos com
 // quebras LF, então o sufixo precisa ser igual mesmo em checkouts Windows (autocrlf).
 const hashOf = file => createHash('sha256')
@@ -48,7 +48,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('dirceu-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   )
 })
@@ -57,7 +57,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== location.origin) return
+  if (url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)

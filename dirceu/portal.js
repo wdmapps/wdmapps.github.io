@@ -1,6 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js'
 import {getAuth,browserLocalPersistence,browserSessionPersistence,setPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,onAuthStateChanged,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js'
-import {getFirestore,doc,getDoc,collection,onSnapshot,getDocs,addDoc,setDoc,deleteDoc,updateDoc,runTransaction,query,where,orderBy,limit,serverTimestamp,Timestamp,writeBatch} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js'
+import {getFirestore,doc,getDoc,getDocFromServer,collection,onSnapshot,getDocs,runTransaction,query,orderBy,limit,serverTimestamp,writeBatch} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js'
 const app=initializeApp({apiKey:'AIzaSyAbeQNhLP0pLh8D8pVy9dnX-qJdmx_OywI',authDomain:'wdm-fight-dirceu.firebaseapp.com',projectId:'wdm-fight-dirceu',appId:'1:773178905318:web:769ac59f142f777c54a127'})
 const auth=getAuth(app),fs=getFirestore(app),state=doc(fs,'private','academy')
 const SITE='https://wdmapps.com.br/dirceu/'
@@ -57,28 +57,16 @@ function authError(e,kind){
   if(code==='auth/requires-recent-login')return 'Por segurança, saia, entre novamente e altere a senha.'
   return 'Não foi possível alterar a senha agora. Tente novamente.'
  }
- if(kind==='request'){
-  if(code==='permission-denied')return 'Não foi possível registrar a solicitação. Saia, entre novamente e tente outra vez.'
-  if(code==='auth/network-request-failed')return 'Sem conexão. Confira sua internet e tente novamente.'
-  return 'Não foi possível enviar a solicitação agora. Tente novamente.'
- }
  return 'Não foi possível concluir. Tente novamente.'
 }
-const todayStampFor=date=>Timestamp.fromDate(new Date(date+'T00:00:00Z'))
-const todayStamp=()=>todayStampFor(today())
 const stamp=()=>({by:auth.currentUser.uid,at:serverTimestamp()})
-const ref=(i,...path)=>doc(fs,'groups',String(i),...path)
 const items=(i,...path)=>collection(fs,'groups',String(i),...path)
-const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
-const weekdayOf=iso=>new Date(iso+'T12:00:00').getDay()
-const nowHM=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})
-const DEFAULT_RESULT='Entre com seu e-mail e senha. Primeiro acesso? Use “Primeiro acesso” para criar sua senha.'
-let account='',profile=null,prior=null,rev=0,saving=false,unsub=[],memberJson={}
-let authRun=0,pendingUser=null,pendingTimer=null,authNotice=''
-function stopPending(){if(pendingTimer){clearInterval(pendingTimer);pendingTimer=null}}
+const DEFAULT_RESULT='Acesso exclusivo da administração do CT Dirceu Sanches.'
+let account='',prior=null,rev=0,saving=false,unsub=[]
+let authRun=0,authNotice=''
 function oops(e){console.warn(e?.code||'Falha');toast('Operação não concluída. Confira sua conexão e permissão.')}
-function clearSubs(){stopPending();unsub.forEach(stop=>stop());unsub=[];watch.forEach(stop=>stop());watch=[]}
-window.leave=async()=>{document.body.classList.add('locked');$('#access').classList.remove('pending');clearSubs();await signOut(auth);location.reload()}
+function clearSubs(){rollStops.forEach(stop=>stop());rollStops=[];unsub.forEach(stop=>stop());unsub=[]}
+window.leave=async()=>{document.body.classList.add('locked');clearSubs();await signOut(auth);location.reload()}
 async function login(){
  const email=$('#email').value.trim().toLowerCase(),pass=$('#secret').value
  if(!validEmail(email)){result('Confira o e-mail informado.',true);$('#email').focus();return}
@@ -101,11 +89,11 @@ async function login(){
 }
 function openRegister(){
  authBusy=false
- pop('Primeiro acesso','<p class="muted">Use o e-mail que você informou à academia e crie uma senha pessoal com pelo menos 10 caracteres. Depois de criar a conta, enviaremos um link de confirmação para o seu e-mail.</p>'
+ pop('Primeiro acesso','<p class="muted">Use o e-mail autorizado para administrar a academia e crie uma senha pessoal com pelo menos 10 caracteres. Depois de criar a conta, enviaremos um link de confirmação para o seu e-mail.</p>'
   +mailField('E-mail','regEmail','email',$('#email').value.trim().toLowerCase(),'username')
   +pwField('Senha','regSecret','password','new-password','minlength="10" maxlength="128"')
   +pwField('Confirmar senha','regConfirm','confirm','new-password','minlength="10" maxlength="128"')
-  +'<p class="muted">Ainda não tem matrícula? Crie a conta, confirme o e-mail e peça acesso pela própria tela de login.</p>',f=>{
+  +'<p class="muted">Somente administradores autorizados podem abrir o painel.</p>',f=>{
   const email=String(f.get('email')||'').trim().toLowerCase(),pass=String(f.get('password')||''),confirm=String(f.get('confirm')||'')
   if(!validEmail(email))return 'Confira o e-mail informado.'
   if(pass.length<10)return 'Escolha uma senha com pelo menos 10 caracteres.'
@@ -157,41 +145,6 @@ $('#register').onclick=openRegister
 $('#recover').onclick=openRecover
 buttons(false);result(DEFAULT_RESULT)
 
-/* Solicitação de acesso para e-mail confirmado sem matrícula */
-function renderPending(r){
- const el=$('#pending');if(!el)return
- el.innerHTML='<img src="logod.webp" alt="Centro de Treinamento Dirceu Sanches" width="1005" height="390"><h1>Solicitar acesso</h1><p class="muted">O e-mail <b>'+esc(account)+'</b> está confirmado, mas ainda não está vinculado a uma matrícula. Envie seus dados para a academia liberar seu acesso.</p>'
-  +(r?'<p class="muted" role="status">Solicitação registrada. Aguarde a aprovação da academia — você pode atualizar os dados abaixo.</p>':'')
-  +'<form id="pendingForm"><label class="field">Nome completo<input name="name" required maxlength="120" autocomplete="name" value="'+esc(r?.name||'')+'"></label><label class="field">Telefone / WhatsApp<input name="phone" type="tel" inputmode="tel" required maxlength="24" autocomplete="tel" placeholder="(11) 99999-0000" value="'+esc(r?.phone||'')+'"></label><label class="field">Mensagem (opcional)<textarea name="message" maxlength="400" rows="3">'+esc(r?.message||'')+'</textarea></label><p class="error" id="pendingError" role="alert"></p><div class="actions"><button type="submit" class="cta" id="pendingSend">'+(r?'Atualizar solicitação':'Enviar solicitação')+'</button></div></form><div class="actions" style="margin-top:12px"><button type="button" class="secondary" id="pendingCheck" onclick="location.reload()">Verificar novamente</button><button type="button" class="secondary" id="pendingOut" onclick="leave()">Sair</button></div>'
- el.querySelector('#pendingForm').onsubmit=async e=>{
-  e.preventDefault();const f=new FormData(e.target),name=String(f.get('name')||'').trim(),phone=String(f.get('phone')||'').trim(),message=String(f.get('message')||'').trim()
-  const err=el.querySelector('#pendingError'),btn=el.querySelector('#pendingSend');err.textContent=''
-  if(!name){err.textContent='Informe seu nome completo.';return}
-  const digits=phone.replace(/\D/g,'')
-  if(digits.length<10||digits.length>13){err.textContent='Confira o telefone: informe DDD e número.';return}
-  if(message.length>400){err.textContent='A mensagem deve ter até 400 caracteres.';return}
-  btn.disabled=true;const old=btn.textContent;btn.textContent='Enviando…'
-  try{
-   await setDoc(doc(fs,'requests',account),{name,phone,message,email:account,by:pendingUser.uid,at:serverTimestamp()})
-   renderPending({name,phone,message})
-  }catch(e2){console.warn(e2?.code||'Falha');err.textContent=authError(e2,'request');btn.disabled=false;btn.textContent=old}
- }
-}
-async function requestAccess(user){
- pendingUser=user;account=user.email.toLowerCase()
- document.body.classList.add('locked');$('#access').classList.add('pending')
- let existing=null
- try{const s=await getDoc(doc(fs,'requests',account));if(s.exists())existing=s.data()}catch(e){console.warn(e?.code||'Solicitação indisponível')}
- if(auth.currentUser?.uid!==user.uid)return
- renderPending(existing)
- stopPending()
- pendingTimer=setInterval(async()=>{
-  if(auth.currentUser?.uid!==user.uid){stopPending();return}
-  try{const s=await getDoc(doc(fs,'members',account));if(s.exists()){stopPending();location.reload()}}catch(e){}
- },6000)
-}
-
-/* Conta e senha */
 function openAccount(){
  const email=auth.currentUser?.email||account||''
  authBusy=false
@@ -231,7 +184,7 @@ function normalizeDb(){
  if(!Array.isArray(db.students))db.students=[]
  db.pix=cleanPix(db.pix)
  db.students.forEach(s=>{
-  if(!Array.isArray(s.paid))s.paid=[]
+  normalizeStudent(s)
   if(typeof s.phone!=='string')s.phone=''
   if(typeof s.birth!=='string')s.birth=''
   if(typeof s.emergency!=='string')s.emergency=''
@@ -242,80 +195,52 @@ function normalizeDb(){
 onAuthStateChanged(auth,async user=>{
  const run=++authRun
  clearSubs()
- if(!user){account='';profile=null;isOwner=false;pendingUser=null;document.body.classList.add('locked');$('#access').classList.remove('pending');buttons(false);$('#history').hidden=false;result(authNotice||DEFAULT_RESULT);authNotice='';return}
- if(!user.emailVerified){document.body.classList.add('locked');$('#access').classList.remove('pending');buttons(false);result(DEFAULT_RESULT);return}
- account=user.email.toLowerCase();pendingUser=null;$('#access').classList.remove('pending');buttons(true);result('Carregando painel…')
+ document.body.classList.add('locked')
+ isOwner=false
+ if(!user){account='';$('main').replaceChildren();rollCache={};db=seed();prior=null;if(!authBusy&&modal.open)modal.close();buttons(false);$('#history').hidden=false;result(authNotice||DEFAULT_RESULT);authNotice='';return}
+ if(!user.emailVerified){document.body.classList.add('locked');buttons(false);result(DEFAULT_RESULT);return}
+ account=user.email.toLowerCase();buttons(true);result('Carregando painel…')
  try{
-  let snap
-  try{snap=await getDoc(state);isOwner=true}catch(e){if(e.code!=='permission-denied')throw e;isOwner=false}
+  const snap=await getDocFromServer(state)
   if(run!==authRun)return
-  if(isOwner){
+  isOwner=true
+  {
    db=snap.exists()?JSON.parse(snap.data().payload):seed()
    normalizeDb()
    rev=snap.data()?.rev||0;prior=structuredClone(db)
-   tabs=ADMIN_TABS.slice();page=2;$('#history').hidden=false
-   memberJson={}
-   try{const known=await getDocs(collection(fs,'members'));known.forEach(d=>{memberJson[d.id]=JSON.stringify(d.data())})}catch(e){console.warn(e?.code||'Alunos espelhados indisponíveis')}
-   if(run!==authRun)return
+   tabs=ADMIN_TABS.slice();page=0;$('#history').hidden=false
    await migrateLegacyRoll()
    if(run!==authRun)return
-   watchAbsences();watchRolls();watchNotices();watchRequests()
+   watchRolls()
    unsub.push(onSnapshot(state,s=>{if(s.metadata.hasPendingWrites||saving||!s.exists()||s.data().rev<=rev)return
-    if(modal.open){toast('Alteração em outro aparelho. Reabra antes de editar.');return}
-    rev=s.data().rev;db=JSON.parse(s.data().payload);normalizeDb();prior=structuredClone(db);watchAbsences();render()},oops))
-  }else{
-   const mine=doc(fs,'members',account),m=await getDoc(mine)
-   if(run!==authRun)return
-   if(!m.exists()){await requestAccess(user);return}
-   profile=m.data();tabs=['Início'];page=0;$('#history').hidden=true
-   watchNotices()
-   unsub.push(onSnapshot(mine,s=>{if(!s.exists())return leave();profile=s.data();render()},()=>leave()))
+    if(modal.open){if(gallery.open)gallery.close();modal.close();toast('Dados atualizados em outro aparelho. Reabra a ficha para continuar.')}
+    rev=s.data().rev;db=JSON.parse(s.data().payload);normalizeDb();prior=structuredClone(db);watchRolls();render()},e=>{if(e.code==='permission-denied')leave();else oops(e)}))
   }
   document.body.classList.remove('locked');render()
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)intro(true)
+
  }catch(e){
   if(run!==authRun)return
-  result('O painel está indisponível. Confira a conexão e tente novamente.',true);await signOut(auth)
+  isOwner=false;authNotice=e.code==='permission-denied'?'Acesso restrito à administração.':'O painel está indisponível. Confira a conexão e tente novamente.';await signOut(auth)
  }
 })
 
-/* Dados espelhados do aluno */
-function memberData(s,j){
- const ids=s.ids.filter(i=>db.sports[i].active)
- const since=s.since||today()
- return {
-  name:s.name,fee:s.fee,due:s.due,paid:s.paid||[],groups:ids.map(String),
-  classes:ids.map(i=>({i,...db.sports[i],picture:picId(i),rank:i===0?s.rank||'':'',attendance:count(j,i)})),
-  phone:s.phone||'',birth:s.birth||'',emergency:s.emergency||'',pix:cleanPix(db.pix),payLog:s.payLog||{},
-  rank:s.rank||'',since,gradCount:ids.includes(0)?count(j,0,since):0
- }
-}
 const logRef=()=>doc(collection(fs,'audit'))
 window.persist=async msg=>{
  if(!isOwner||saving)return
- const reqEmail=window.requestToApprove||''
+ const sportsChanged=JSON.stringify(db.sports)!==JSON.stringify(prior.sports)
  saving=true;modal.close();document.querySelector('body').inert=true
  const payload=JSON.stringify(db),v=rev+1
- const changes=db.students.map(memberData),nextJson={...memberJson},removed=[]
  try{
   await runTransaction(fs,async tx=>{
    const current=await tx.get(state)
    if((current.data()?.rev||0)!==rev)throw Error('stale')
    if(new Blob([payload]).size>920000)throw Error('size')
    tx.set(state,{payload,rev:v,...stamp()})
-   prior.students.forEach(x=>{if(!db.students.some(s=>s.email===x.email)){tx.delete(doc(fs,'members',x.email));removed.push(x.email)}})
-   changes.forEach((data,j)=>{
-    const email=db.students[j].email,json=JSON.stringify(data)
-    if(memberJson[email]!==json){tx.set(doc(fs,'members',email),data);nextJson[email]=json}
-   })
    tx.set(logRef(),{action:msg,...stamp()})
-   if(reqEmail)tx.delete(doc(fs,'requests',reqEmail))
   })
-  removed.forEach(email=>delete nextJson[email])
-  memberJson=nextJson
-  if(reqEmail)window.requestToApprove=''
+  if(sportsChanged)watchRolls()
   prior=structuredClone(db);rev=v;toast(msg)
- }catch(e){db=structuredClone(prior);window.requestToApprove='';if(e.message==='stale'){alert('O outro administrador alterou o cadastro. A página será atualizada. Refaça sua última alteração.');location.reload()}else if(e.message==='size')toast('Limite do cadastro atingido. Alteração não salva.');else oops(e)}
+ }catch(e){db=structuredClone(prior);if(e.message==='stale'){alert('O outro administrador alterou o cadastro. A página será atualizada. Refaça sua última alteração.');location.reload()}else if(e.message==='size')toast('Limite do cadastro atingido. Alteração não salva.');else oops(e)}
  finally{saving=false;document.body.inert=false;render()}
 }
 window.historyList=async()=>{
@@ -327,28 +252,36 @@ window.historyList=async()=>{
 let rollStops=[]
 function watchRolls(){
  rollStops.forEach(stop=>stop());rollStops=[]
- db.sports.forEach((s,i)=>{if(!s.active)return
+ db.sports.forEach((s,i)=>{
   rollStops.push(onSnapshot(items(i,'roll'),snap=>{
    for(const k of Object.keys(rollCache))if(k.startsWith(i+'|'))delete rollCache[k]
    snap.docs.forEach(d=>{rollCache[i+'|'+d.id]=Array.isArray(d.data().present)?d.data().present:[]})
+   if(!modal.open&&page===1&&!document.activeElement?.matches('input,select'))render()
   },e=>console.warn(e.code||'Chamadas indisponíveis')))
  })
- unsub.push(()=>{rollStops.forEach(stop=>stop());rollStops=[]})
+
 }
 window.loadRoll=async(i,date)=>{
  try{
   const s=await getDoc(doc(items(i,'roll'),date))
   rollCache[i+'|'+date]=s.exists()&&Array.isArray(s.data().present)?s.data().present:[]
- }catch(e){console.warn(e.code||'Chamada indisponível');rollCache[i+'|'+date]=[]}
+ }catch(e){oops(e);return false}
 }
-window.saveRoll=async(i,date,present)=>{
+window.saveRoll=async(i,date,present,before)=>{
  if(!isOwner||saving)return
  try{
   const list=[...new Set(present)].sort((a,b)=>a-b)
-  await setDoc(doc(items(i,'roll'),date),{present:list,by:auth.currentUser.uid,at:serverTimestamp()})
+  const key=doc(items(i,'roll'),date)
+  document.body.inert=true;saving=true
+  await runTransaction(fs,async tx=>{
+   const current=await tx.get(key)
+   if(JSON.stringify(current.data()?.present||[])!==JSON.stringify(before))throw Error('stale')
+   tx.set(key,{present:list,...stamp()})
+   tx.set(logRef(),{action:'Chamada salva · '+date,...stamp()})
+  })
   rollCache[i+'|'+date]=list
-  await persist('Chamada salva')
- }catch(e){oops(e)}
+  modal.close();toast('Chamada salva');render()
+ }catch(e){if(e.message==='stale'){modal.close();toast('Chamada alterada. Abra novamente.')}else oops(e)}finally{document.body.inert=false;saving=false}
 }
 async function migrateLegacyRoll(){
  const entries=Object.entries(db.roll||{}).filter(([k,v])=>Array.isArray(v))
@@ -372,145 +305,4 @@ async function migrateLegacyRoll(){
   db.roll={}
   await window.persist('Histórico de chamadas migrado')
  }catch(e){console.warn(e?.code||'Falha ao migrar chamadas')}
-}
-
-/* Avisos de ausência (hoje e próximos dias) e solicitações */
-let watch=[],noticeStop=null,requestStop=null
-function watchAbsences(){
- watch.forEach(stop=>stop());watch=[];notices=[]
- db.sports.forEach((s,i)=>{if(!s.active)return
-  const start=todayStamp(),limitMs=start.toMillis()+16*86400000
-  watch.push(onSnapshot(query(items(i,'absences'),where('day','>=',start)),snap=>{
-   const docs=snap.docs.filter(d=>d.data().day&&d.data().day.toMillis()<=limitMs).map(d=>{const x=d.data();return {...x,i,date:x.date||new Date(x.day.toMillis()).toISOString().slice(0,10)}})
-   notices=notices.filter(n=>n.i!==i).concat(docs)
-   if(page===0&&!modal.open&&!document.body.classList.contains('locked'))render()
-  },e=>console.warn(e.code||'Avisos de falta indisponíveis')))
- })
-}
-function watchNotices(){
- noticeStop?.();noticeStop=null
- noticeStop=onSnapshot(query(collection(fs,'notices'),orderBy('at','desc'),limit(40)),snap=>{
-  academyNotices=snap.docs.map(d=>({id:d.id,...d.data()}))
-  if(!modal.open&&!document.body.classList.contains('locked')&&((isOwner&&page===4)||(!isOwner&&page===0)))render()
- },e=>console.warn(e.code||'Avisos indisponíveis'))
- unsub.push(()=>{noticeStop?.();noticeStop=null})
-}
-function watchRequests(){
- requestStop?.();requestStop=null
- requestStop=onSnapshot(query(collection(fs,'requests'),orderBy('at','desc'),limit(40)),snap=>{
-  requestsCache=snap.docs.map(d=>({id:d.id,...d.data()}))
-  if(page===0&&!modal.open&&!document.body.classList.contains('locked'))render()
- },e=>console.warn(e.code||'Solicitações indisponíveis'))
- unsub.push(()=>{requestStop?.();requestStop=null})
-}
-window.notified=(i,email,date)=>notices.some(n=>n.i===i&&n.email===email&&(n.date||'')===date)
-window.deleteRequest=async email=>{if(!isOwner)return;try{await deleteDoc(doc(fs,'requests',email));toast('Solicitação recusada')}catch(e){oops(e)}}
-window.saveNotice=async(id,title,body)=>{
- if(!isOwner)return
- try{
-  if(id)await updateDoc(doc(fs,'notices',id),{title,body,by:auth.currentUser.uid,at:serverTimestamp()})
-  else await addDoc(collection(fs,'notices'),{title,body,by:auth.currentUser.uid,at:serverTimestamp()})
-  modal.close();toast('Aviso salvo')
- }catch(e){oops(e)}
-}
-window.removeNotice=async id=>{if(!isOwner)return;try{await deleteDoc(doc(fs,'notices',id));toast('Aviso excluído')}catch(e){oops(e)}}
-
-/* Avisos de falta do aluno */
-const absentRef=(i,uid,date)=>doc(fs,'groups',String(i),'absences',uid+'_'+date)
-const legacyAbsentRef=(i,uid)=>doc(fs,'groups',String(i),'absences',uid)
-async function syncTodayAbsence(i){
- const b=$('#miss'+i);if(!b||!auth.currentUser)return
- try{
-  const uid=auth.currentUser.uid,date=today()
-  let s=await getDoc(absentRef(i,uid,date))
-  if(!s.exists())s=await getDoc(legacyAbsentRef(i,uid))
-  const yes=s.exists()
-  b.textContent=yes?'Cancelar aviso':'Hoje não vou';b.disabled=false
-  b.onclick=()=>toggleTodayAbsence(i,yes,b)
- }catch(e){b.disabled=false;b.textContent='Hoje não vou';b.onclick=()=>oops(e)}
-}
-async function toggleTodayAbsence(i,cancel,b){
- const uid=auth.currentUser.uid,date=today();b.disabled=true
- try{
-  if(cancel){
-   await deleteDoc(absentRef(i,uid,date))
-   try{await deleteDoc(legacyAbsentRef(i,uid))}catch(e){}
-  }else{
-   await setDoc(absentRef(i,uid,date),{email:account,day:todayStampFor(date),date,at:serverTimestamp()})
-  }
-  render();toast(cancel?'Aviso cancelado':'Aviso enviado ao professor')
- }catch(e){b.disabled=false;oops(e)}
-}
-function absenceDates(c,count=8){
- const out=[];for(let n=0;n<15&&out.length<count;n++){const d=addDays(today(),n);if(c.days.includes(weekdayOf(d)))out.push(d)}
- return out
-}
-function dateNice(iso){
- const n=iso===today()?0:iso===addDays(today(),1)?1:-1
- const wd=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][weekdayOf(iso)]
- return (n===0?'Hoje':n===1?'Amanhã':wd)+' • '+iso.slice(8,10)+'/'+iso.slice(5,7)
-}
-window.openAbsence=async i=>{
- const c=profile.classes.find(x=>x.i===i);if(!c)return
- const dates=absenceDates(c)
- if(!dates.length){toast('Esta turma não tem dias definidos.');return}
- const uid=auth.currentUser.uid,existing=new Set()
- try{
-  const checks=await Promise.all(dates.map(d=>getDoc(absentRef(i,uid,d)).then(s=>[d,s.exists()]).catch(()=>[d,false])))
-  checks.forEach(([d,ok])=>{if(ok)existing.add(d)})
- }catch(e){}
- pop('Avisar falta • '+c.name,'<p class="muted">Marque os dias em que você não vai treinar. O professor verá o aviso na chamada e no painel.</p><fieldset><legend>'+esc(c.time)+'</legend>'+dates.map(d=>'<label class="check"><input type="checkbox" name="absent" value="'+d+'"'+(existing.has(d)?' checked':'')+'><span>'+esc(dateNice(d))+'</span></label>').join('')+'</fieldset>',f=>{
-  const picked=new Set(f.getAll('absent'))
-  window.saveAbsences?.(i,dates,existing,picked)
- },'Salvar avisos')
-}
-window.saveAbsences=async(i,dates,existing,picked)=>{
- if(saving)return
- const uid=auth.currentUser.uid
- try{
-  for(const d of dates){
-   if(picked.has(d))await setDoc(absentRef(i,uid,d),{email:account,day:todayStampFor(d),date:d,at:serverTimestamp()})
-   else if(existing.has(d))await deleteDoc(absentRef(i,uid,d))
-  }
-  if(modal.open)modal.close();render();toast('Avisos atualizados')
- }catch(e){oops(e)}
-}
-window.afterRender=()=>{
- if(isOwner||!profile)return
- const d=weekdayOf(today())
- profile.classes.forEach(c=>{if(c.days.includes(d))syncTodayAbsence(c.i)})
-}
-
-/* Área do aluno */
-function nextTraining(classes){
- const now=nowHM(),t=today()
- for(let n=0;n<8;n++){
-  const d=addDays(t,n),w=weekdayOf(d)
-  const options=classes.filter(c=>c.days.includes(w)&&(n>0||c.time>now)).sort((a,b)=>a.time.localeCompare(b.time))
-  if(options.length)return {date:d,day:n,time:options[0].time,name:options[0].name,teacher:options[0].teacher}
- }
- return null
-}
-window.myClasses=()=>{
- const classes=profile.classes||[]
- const next=nextTraining(classes)
- const nextLabel=d=>d===0?'Hoje':d===1?'Amanhã':['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][weekdayOf(next.date)]
- const nextCard='<div class="card"><h3>Próximo treino</h3>'+(next?'<div class="big">'+nextLabel(next.day)+' • '+esc(next.time)+'</div><p>'+esc(next.name)+(next.teacher?' • '+esc(next.teacher):'')+'</p><small>'+dateLabelBR(next.date)+'</small>':'<p class="muted">Sem treinos programados para os próximos dias.</p>')+'</div>'
- const st=feeStatus(profile),pix=cleanPix(profile.pix)
- const paid=(profile.paid||[]).slice().sort().reverse()
- const feeCard='<div class="card"><h3>Mensalidade • '+esc(monthLabel(month()))+'</h3><div class="big">'+money(profile.fee)+'</div><p>'+statusPill(st)+' <small style="display:inline">Vencimento dia '+profile.due+'</small></p><small>'+(paid.length?'Últimos pagamentos: '+paid.slice(0,4).map(x=>esc(monthLabel(x))).join(', '):'Nenhum pagamento registrado ainda.')+'</small>'+(pix.key?'<div class="pix-box"><small>Pix da academia</small><b id="pixKey">'+esc(pix.key)+'</b><small>'+esc(pix.holder)+'</small></div><div class="copy-row"><button type="button" class="secondary sm" onclick="copyPix()">Copiar chave Pix</button></div>':'<p class="muted" style="margin-top:10px">A academia ainda não cadastrou uma chave Pix.</p>')+'</div>'
- const jiu=classes.find(c=>c.i===0)
- const gc=Number(profile.gradCount||0)
- const gradCard=jiu?'<div class="card"><h3>Graduação • '+esc(jiu.name)+'</h3><div class="big">'+esc(profile.rank||jiu.rank||'Sem faixa definida')+'</div><small>'+gc+' treino'+(gc===1?'':'s')+' desde a última graduação'+(profile.since?' • desde '+dateLabelBR(profile.since):'')+'</small><div class="progress" role="progressbar" aria-label="Progresso de graduação" aria-valuemin="0" aria-valuemax="'+GRAD_GOAL+'" aria-valuenow="'+Math.min(gc,GRAD_GOAL)+'"><i style="width:'+Math.min(100,Math.round(gc/GRAD_GOAL*100))+'%"></i></div><small style="margin-top:6px">'+(gc>=GRAD_GOAL?'Pronto para avaliação de graduação':'Meta de referência: '+GRAD_GOAL+' treinos por grau')+'</small></div>':''
- const noticesHtml=academyNotices.length?'<h3>Avisos da academia</h3>'+academyNotices.map(n=>'<div class="notice-item"><b>'+esc(n.title)+'</b><small>'+(n.at?.toDate?.().toLocaleString('pt-BR')||'Agora')+'</small><p>'+esc(n.body)+'</p></div>').join(''):''
- const todayIdx=weekdayOf(today())
- const week='<h3>Visão semanal</h3><div class="week">'+[1,2,3,4,5,6,0].map(d=>{
-  const list=classes.filter(c=>c.days.includes(d)).sort((a,b)=>a.time.localeCompare(b.time))
-  return '<div class="day'+(d===todayIdx?' today':'')+'"><b>'+days[d]+(d===todayIdx?' • hoje':'')+'</b>'+(list.length?list.map(c=>'<span class="slot"><b style="display:inline;color:inherit;font:inherit">'+esc(c.time)+'</b> '+esc(c.name)+'</span>').join(''):'<span class="free">Livre</span>')+'</div>'
- }).join('')+'</div>'
- const classRows=classes.map(c=>{
-  const show=c.days.includes(todayIdx)
-  return '<div class="row">'+picture(c.picture,c.name,true)+'<div class="fill"><b>'+esc(c.name)+'</b><small>'+c.days.map(x=>days[x]).join(', ')+' • '+esc(c.time)+(c.teacher?' • '+esc(c.teacher):'')+'</small><small>'+c.attendance+' presenças'+(c.i===0&&c.rank?' • '+esc(c.rank):'')+'</small></div><div class="actions">'+(show?'<button type="button" class="secondary" id="miss'+c.i+'" disabled>Consultando…</button>':'')+'<button type="button" class="secondary" onclick="openAbsence('+c.i+')">Avisar falta</button></div></div>'
- }).join('')
- return title('Minhas aulas')+'<h2>Olá, '+esc(profile.name||'aluno')+'!</h2>'+noticesHtml+'<h3>Resumo</h3><div class="cards">'+nextCard+feeCard+gradCard+'</div>'+week+'<h3>Minhas turmas</h3>'+list(classRows,'Não há turmas ativas.')
 }

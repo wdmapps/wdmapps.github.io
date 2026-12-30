@@ -19,13 +19,12 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 ## Modelo de dados
 
 - `/private/academy` (um único documento, gravado com `rev` incremental e auditoria `by`/`at`): `payload` em JSON com `sports`, `students`, `pix` e `roll` (legado). O app salva o estado por transação e mantém `roll` apenas para leitura de dados antigos.
-- Para cada aluno, `app.js` deriva: `paid` (lista de competências `AAAA-MM` pagas), `payLog` (mapa `AAAA-MM` → dados do recebimento/desfazer), `feeMonth` (competência em edição na aba Mensalidades), `rank`, `since` (`AAAA-MM-DD` de início), `gradCount` (treinos desde a última graduação; a meta é `GRAD_GOAL = 40`), `phone`, `birth` (`AAAA-MM-DD`) e `emergency`. O primeiro vencimento é a próxima ocorrência do dia `due` a partir da matrícula (`firstFeeMonth`): quem se matricula depois do dia do vencimento só tem a primeira competência no mês seguinte e não nasce “Em atraso”; competências anteriores à matrícula aparecem como “Em aberto”.
-- `/members/{email}`: ficha do aluno (mesmos campos do payload, `groups` com os índices das modalidades e `classes` com os horários). `get` é permitido ao admin e ao próprio aluno; `list` somente ao admin (usado para detectar mudanças de presença/graduação e persistir só o necessário).
-- `/notices/{id}`: avisos/comunicados em texto (`title`, `body`, `by`, `at`). Leitura para admin e alunos cadastrados (`member()`); escrita somente admin.
-- `/requests/{email}`: solicitação de acesso de uma conta já confirmada (`name`, `phone`, `message`, `email`, `by`, `at`). O próprio usuário cria/consulta/exclui; o admin lista, aprova (cria `/members/{email}` e remove o pedido na mesma transação) ou recusa (remove o pedido).
+- O painel administrativo deixa de criar e atualizar documentos em `members`, `requests`, `notices` e `absences`. O e-mail do aluno é opcional. O site não exibe área de aluno, pedidos de acesso ou mural. Nenhum dado legado é excluído na publicação. As permissões de coleções antigas no servidor são independentes da troca de interface. Revise as regras legadas antes de reusar o projeto ou liberar novos clientes.
+- O índice de cada aluno é a chave das chamadas. Nunca reordene nem remova fisicamente posições de `students`. A ordenação de tela usa cópias.
+- Em `finance.js`, `enrolledOn` é a matrícula e `since` é a graduação. Ao abrir uma ficha antiga usa-se a data disponível como referência inicial. Confira a matrícula caso o grau já tenha mudado. `initialDue` determina o primeiro mês, `plans` guarda alterações por competência e `receipts` preserva os valores pagos. Para pagamentos antigos sem preço histórico, o valor inicial é o último conhecido. `paid` mantém os meses pagos e `payLog` as respectivas datas. Uma mensalidade de valor zero não gera cobrança.
+- Em `whatsapp.js`, avisos e lembretes abrem um link individual para revisão no WhatsApp. Nenhuma mensagem é enviada automaticamente. O controle de conversas abertas é temporário, sem confirmação de entrega. A baixa é manual. A chave Pix opcional fica no cadastro privado da academia.
 - `/audit/{id}`: registro das últimas alterações (admin lê; criação validada com `by`/`at`).
 - `/groups/{g}/roll/{AAAA-MM-DD}`: chamada do dia (`present` com os índices dos alunos presentes, `by`, `at`). Antes ficava em `private/academy.payload.roll`; na primeira abertura do admin o histórico legado é migrado em lotes de 400 para as subcoleções e removido do payload.
-- `/groups/{g}/absences/{key}`: avisos de falta. `key = uid` para a data de hoje e `key = uid_AAAA-MM-DD` para faltas futuras (até 15 dias à frente, fuso de São Paulo).
 
 ## Authentication
 
@@ -35,15 +34,14 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 - "Esqueci a senha" responde de forma neutra para e-mails sem conta.
 - Administradores são reconhecidos por `/admins/{uid}` (ou pelo titular em `/private/setup`) e também precisam ter e-mail confirmado e login por senha.
 - "Manter conectado neste aparelho" (`#keep`, desmarcado por padrão) escolhe `browserLocalPersistence` ou `browserSessionPersistence`.
-- A conta autenticada mas ainda sem ficha em `/members` vê a tela de solicitação de acesso, que consulta `/requests/{email}` a cada 6 s e entra automaticamente na área do aluno quando o admin aprova.
+- Após a autenticação, apenas a leitura autorizada de `private/academy` libera o painel. Criar conta não concede acesso administrativo.
 - Ações sensíveis da conta (alterar senha em "Minha conta") exigem reautenticação com a senha atual.
-- Ajuda no login e links de cobrança usam `waLink`/`WHATSAPP` em `dirceu/app.js` (número atual `5511943872854`; o mesmo número está no link `#whatsHelp` de `dirceu/index.html`). Ao trocar o número, atualize os dois lugares.
 
 ## PWA, imagens e cache
 
-- `manifest.webmanifest`, `sw.js` e ícones (`favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) ficam em `dirceu/`. O service worker só é registrado em `https:` dentro de `portal.js`.
+- `manifest.webmanifest`, `sw.js` e ícones (`favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) ficam em `dirceu/`. O service worker só é registrado em `https:` dentro de `app.js`.
 - Imagens otimizadas: `arte.webp` e `galeria.webp` (~900 px de largura, em vez dos PNGs originais).
-- Sempre que alterar `portal.css`, `gallery.css`, `app.js` ou `portal.js`, rode antes de publicar:
+- Sempre que alterar `portal.css`, `gallery.css`, `finance.js`, `whatsapp.js`, `app.js` ou `portal.js`, rode antes de publicar:
 
       node _dirceu/stamp-assets.mjs
 
@@ -58,4 +56,6 @@ Requisitos: Node 22+, Java 21+, Firebase CLI e os pacotes `firebase` e `@firebas
 
 Os testes cobrem: anônimo/não verificado, admin por `/admins/{uid}`, titular por `/private/setup`, validação de `private/academy`, auditoria, matrículas (incluindo listagem admin de `/members`), leitura da própria matrícula, avisos, solicitações de acesso, chamada em subcoleção, faltas (hoje e futuras), bloqueios de escrita e a negação de leitura/escrita do antigo mural (`posts` e curtidas).
 
-Os fluxos de interface (cadastro, confirmação de e-mail, login, "Manter conectado", recuperação/alteração de senha, painel administrativo com as cinco abas, mensalidades por competência e Pix, avisos, migração do histórico legado, solicitação/aprovação/recusa de acesso, área do aluno e avisos de falta) são validados por um E2E Playwright executado à parte, fora do repositório, contra os emuladores Auth + Firestore. Um smoke de produção verifica ainda `index.html`, manifest, service worker, ícones, hashes de cache, ausência de dados administrativos em arquivos públicos e 404 de `/_dirceu/...`.
+Para validar o cálculo das mensalidades, os valores históricos e as mensagens do WhatsApp sem rede, execute na raiz do projeto o comando abaixo.
+
+    node --test _dirceu/admin.test.mjs

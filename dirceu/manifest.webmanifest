@@ -1,7 +1,7 @@
 {
   "name": "CT Dirceu Sanches • WDM Fight",
   "short_name": "CT Dirceu",
-  "description": "Portal do aluno e da academia do CT Dirceu Sanches.",
+  "description": "Gestão de turmas, alunos e mensalidades do CT Dirceu Sanches.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./",

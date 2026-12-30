@@ -1,13 +1,15 @@
 // Gerado por _dirceu/stamp-assets.mjs — não edite manualmente.
-const V = 'ec4ef5f572'
+const V = '8d27e24d50'
 const CACHE = 'dirceu-' + V
 const ASSETS = [
   "./",
   "index.html",
-  "portal.css?v=4457c8d10b",
+  "portal.css?v=df0c12fb87",
   "gallery.css?v=c883c971d4",
-  "app.js?v=8351dfe97f",
-  "portal.js?v=a933f95e73",
+  "finance.js?v=ef29c33615",
+  "whatsapp.js?v=92cb211e27",
+  "app.js?v=b3e6e0414b",
+  "portal.js?v=0e044a3092",
   "manifest.webmanifest",
   "logod.webp",
   "arte.webp",
@@ -31,7 +33,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('dirceu-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   )
 })
@@ -40,7 +42,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== location.origin) return
+  if (url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
