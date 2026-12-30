@@ -293,13 +293,14 @@ function exportCsv(){
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{const v=[...document.querySelectorAll('link[rel=stylesheet][href*="?v="],script[src*="?v="]')].map(e=>new URL(e.getAttribute('href')||e.getAttribute('src'),location.href).searchParams.get('v')).filter(Boolean).join('-');navigator.serviceWorker.register('sw.js'+(v?'?v='+v:''),{updateViaCache:'none'}).catch(()=>{})})
 
 function setupInstall(){
- const button=$('#installApp'),help=$('#installHelp')
- if(!button||!help)return
+ const buttons=[$('#installApp'),$('#installPanel')].filter(Boolean)
+ if(!buttons.length)return
  const standalone=window.matchMedia('(display-mode: standalone)')
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  const android=/Android/i.test(navigator.userAgent)
  let pending=null,installed=false
- function showHelp(visible){
+ function showHelp(button,visible){
+  const help=document.getElementById(button.getAttribute('aria-controls'))
   button.setAttribute('aria-expanded',String(visible))
   help.hidden=!visible
   if(!visible)return
@@ -312,8 +313,8 @@ function setupInstall(){
    'Escolha “Instalar e criar atalho” ou “Adicionar à tela inicial”.',
    'Toque em Instalar. Se só aparecer “Criar atalho”, use essa opção para abrir o site pela tela inicial.'
   ]:[
-   'Abra este site no Chrome ou no Edge.',
-   'Clique no ícone de instalação na barra de endereço ou procure a opção de instalar no menu do navegador.'
+   'No computador, abra este site no Chrome ou no Edge e procure a opção de instalação no menu ou na barra de endereço.',
+   'Para instalar no celular, abra wdmapps.com.br/dirceu/ no Chrome do Android ou no Safari do iPhone.'
   ]
   help.replaceChildren(...steps.map(text=>{
    const item=document.createElement('li')
@@ -323,8 +324,12 @@ function setupInstall(){
   help.scrollIntoView({block:'nearest'})
  }
  function refresh(){
-  button.hidden=installed||standalone.matches||!!navigator.standalone||!(ios||android||pending)
-  if(button.hidden)showHelp(false)
+  // A disponibilidade do aviso nativo determina a ação, não a visibilidade.
+  const hide=installed||standalone.matches||!!navigator.standalone
+  for(const button of buttons){
+   button.hidden=hide
+   if(hide)showHelp(button,false)
+  }
  }
  function finish(){
   installed=true
@@ -338,23 +343,23 @@ function setupInstall(){
  })
  window.addEventListener('appinstalled',finish)
  standalone.addEventListener?.('change',refresh)
- button.addEventListener('click',async()=>{
-  if(!pending){showHelp(help.hidden);return}
+ for(const button of buttons)button.addEventListener('click',async()=>{
+  if(!pending){showHelp(button,button.getAttribute('aria-expanded')!=='true');return}
   const request=pending
   pending=null
-  showHelp(false)
+  showHelp(button,false)
   try{
    await request.prompt()
    const choice=await request.userChoice
    if(choice.outcome==='accepted')finish()
    else refresh()
   }catch{
-   if(!button.hidden)showHelp(true)
+   if(!button.hidden)showHelp(button,true)
   }
  })
  refresh()
 }
-document.addEventListener('DOMContentLoaded',setupInstall,{once:true})
+if(typeof window!=='undefined')setupInstall()
 
 function direct(j){
  previewMessage(j,`Olá, ${firstName(db.students[j])}! Tudo bem? Aqui é do CT Dirceu Sanches. `)

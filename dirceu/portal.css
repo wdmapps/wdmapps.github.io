@@ -112,9 +112,11 @@ body.locked>:not(#access):not(dialog),body.locked>dialog:not([open]),body:not(.l
 #login p.error,#pending p.error,#force p.error{color:#ffaf9f}
 #installApp{width:100%;margin-top:16px}
 #installApp[hidden]{display:none}
-#installApp svg,#installHelp li::marker{color:var(--lime)}
-#installHelp{margin:12px 0 0;padding:0 0 0 24px;font-size:.94rem;color:#e6e6ec}
-#installHelp li+li{margin-top:6px}
+#installPanel{color:#ff9d93}
+#installApp svg,:is(#installHelp,#panelHelp) li::marker{color:var(--lime)}
+#installHelp,#panelHelp{margin:12px 0 0;padding:0 0 0 24px;font-size:.94rem;color:#e6e6ec}
+#panelHelp{flex-basis:100%;margin:0;scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom))}
+:is(#installHelp,#panelHelp) li+li{margin-top:6px}
 #force .actions{justify-content:center;margin-top:12px}
 #force .actions .secondary{width:100%}
 #login .help{margin-top:16px;padding-top:14px;border-top:1px solid #2e2a2e;font-size:.87rem;text-align:center;color:#b9b3b8}
