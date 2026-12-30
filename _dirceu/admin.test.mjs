@@ -65,3 +65,21 @@ test('WhatsApp com DDD, DDI, caracteres especiais e Pix opcional',()=>{
  assert.match(text,/a\+b@example.test/)
  assert.doesNotMatch(chargeText(s,bill,{}),/Pix/)
 })
+
+test('formatação de celulares, contato de emergência e telefone fixo',()=>{
+ const {formatPhone,emergencyContact,applyPhoneMask}=context
+ for(const input of ['11912345678','+55 (11) 91234-5678','5511912345678','(11) 9 1234-5678']){
+  assert.equal(formatPhone(input),'(11) 9 1234-5678')
+  assert.equal(brPhone(formatPhone(input)),'5511912345678')
+ }
+ assert.equal(formatPhone('55912345678'),'(55) 9 1234-5678')
+ assert.equal(formatPhone('1134567890'),'(11) 3456-7890')
+ assert.equal(emergencyContact('Ana +55 11 91234-5678 / Bia 15999990000'),'Ana (11) 9 1234-5678 / Bia (15) 9 9999-0000')
+ const input={value:'',setSelectionRange(start){this.selectionStart=start}}
+ for(const char of '11912345678'){
+  input.value+=char;input.selectionStart=input.value.length
+  applyPhoneMask(input,{inputType:'insertText'})
+  assert.equal(input.selectionStart,input.value.length)
+ }
+ assert.equal(input.value,'(11) 9 1234-5678')
+})

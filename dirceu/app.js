@@ -137,7 +137,7 @@ function editSport(i){
 }
 function detail(i){
  const s=db.sports[i],m=members(i)
- pop(s.name,'<p>'+esc(s.teacher||'Sem professor definido')+' • '+s.time+'</p><small>'+(s.days.map(d=>days[d]).join(', ')||'Dias a definir')+' • '+m.length+' de '+s.max+' vagas ocupadas</small><div class="actions" style="margin-top:18px"><button type="button" class="cta" onclick="roll('+i+')">Fazer chamada</button><button type="button" class="secondary" onclick="editSport('+i+')">Editar turma</button>'+waButton('modal.close();startNotice('+i+')','Avisar turma')+'</div><h3>Alunos</h3>'+list(m.map(x=>'<div class="row"><div>'+esc(x.name)+(i===0?'<small>'+esc(x.rank||'Sem faixa definida')+'</small>':'')+'</div><button type="button" class="secondary" onclick="student('+x.j+')">Ficha</button></div>').join(''),'Nenhum aluno nesta turma.')+'<div class="end actions">'+add('Novo aluno','student(null,'+i+')')+'</div>')
+ pop(s.name,'<p>'+esc(s.teacher||'Sem professor definido')+' • '+s.time+'</p><small>'+(s.days.map(d=>days[d]).join(', ')||'Dias a definir')+' • '+m.length+' de '+s.max+' vagas ocupadas</small><div class="actions" style="margin-top:18px"><button type="button" class="cta" onclick="roll('+i+')">Fazer chamada</button><button type="button" class="secondary" onclick="editSport('+i+')">Editar turma</button>'+waButton('modal.close();startNotice('+i+')','Avisar turma')+'</div><h3>Alunos</h3>'+list(m.map(x=>'<div class="row"><div>'+esc(x.name)+(i===0?'<small>'+esc(x.rank||'Sem faixa definida')+'</small>':'')+'</div><button type="button" class="secondary" onclick="studentCard('+x.j+')">Ficha</button></div>').join(''),'Nenhum aluno nesta turma.')+'<div class="end actions">'+add('Novo aluno','student(null,'+i+')')+'</div>')
 }
 async function roll(i,date=today()){
  const m=members(i)
@@ -162,7 +162,7 @@ function students(){
  const rows=db.students.map((s,j)=>({...s,j})).filter(s=>{
   if(query){
    const name=s.name.toLowerCase(),email=(s.email||'').toLowerCase(),phone=(s.phone||'').replace(/\D/g,'')
-   const hit=matchName(name,query)||email.includes(query)||(qDigits.length>=3&&phone.includes(qDigits))
+   const hit=matchName(name,query)||email.includes(query)||(qDigits.length>=3&&(phone.includes(qDigits)||brPhone(s.phone).includes(qDigits)))
    if(!hit)return false
   }
   if(studentMod!==''&&!s.ids.includes(Number(studentMod)))return false
@@ -176,8 +176,8 @@ function students(){
   +'<select id="studentMod" aria-label="Filtrar por modalidade" onchange="setStudentFilter(\'mod\',this.value)"><option value="">Todas as modalidades</option>'+db.sports.map((s,i)=>'<option value="'+i+'"'+(studentMod===String(i)?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'
   +'<div class="seg" role="group" aria-label="Filtrar por situação"><button type="button" aria-pressed="'+(!studentLate)+'" onclick="setStudentFilter(\'late\',\'\')">Todos</button><button type="button" aria-pressed="'+studentLate+'" onclick="setStudentFilter(\'late\',\'1\')">Em atraso</button></div></div>'
  const body=list(rows.map(s=>{
-  const extra=[s.phone?esc(s.phone):'',s.birth?'Nasc. '+birthLabel(s.birth):''].filter(Boolean).join(' • ')
-  return '<div class="row"><div><b>'+esc(s.name)+'</b><small>'+s.ids.map(i=>esc(db.sports[i].name)+' ('+count(s.j,i)+')').join(' • ')+'</small>'+(extra?'<small>'+extra+'</small>':'')+(isLate(s)?' <span class="pill late">Em atraso</span>':'')+'</div><div class="actions">'+(isLate(s)?'<button class="secondary sm" onclick="debtList('+s.j+')">Ver atrasos</button>':'')+waButton('direct('+s.j+')')+'<button type="button" class="secondary sm" onclick="student('+s.j+')">Ficha</button></div></div>'
+  const extra=[s.phone?esc(contactPhone(s.phone)):'',s.birth?'Nasc. '+birthLabel(s.birth):''].filter(Boolean).join(' • ')
+  return '<div class="row"><div><b>'+esc(s.name)+'</b><small>'+s.ids.map(i=>esc(db.sports[i].name)+' ('+count(s.j,i)+')').join(' • ')+'</small>'+(extra?'<small>'+extra+'</small>':'')+(isLate(s)?' <span class="pill late">Em atraso</span>':'')+'</div><div class="actions">'+(isLate(s)?'<button class="secondary sm" onclick="debtList('+s.j+')">Ver atrasos</button>':'')+waButton('direct('+s.j+')')+'<button type="button" class="secondary sm" onclick="studentCard('+s.j+')">Ficha</button></div></div>'
  }).join(''),'Nenhum aluno encontrado.')
  const btns=add('Novo aluno','student()')+'<button type="button" class="secondary sm" onclick="exportCsv()">Exportar CSV</button><button type="button" class="secondary sm" onclick="exportJson()">Backup JSON</button>'
  return title('Alunos',btns)+toolbar+(db.students.length?bdayCard+body:'<p class="empty">Nenhum aluno cadastrado ainda.</p>')+'<p class="muted" style="margin-top:14px">Os números entre parênteses indicam as presenças em cada modalidade.</p>'
@@ -188,23 +188,67 @@ function setStudentFilter(kind,value){
  if(kind==='late')studentLate=value==='1'
  render()
 }
+function studentCard(j){
+ const s=db.students[j]
+ if(!s)return
+ const bill=invoice(s,month()),valid=!!brPhone(s.phone)
+ const initials=s.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
+ const item=(title,value,wide=false)=>`<div class="${wide?'span':''}"><dt>${title}</dt><dd>${esc(value||'Não informado')}</dd></div>`
+ const classes=s.ids.map(i=>{
+  const sport=db.sports[i]
+  if(!sport)return ''
+  const qty=count(j,i)
+  return `<div class="enrollment">${art(i,true)}<div><b>${esc(sport.name)}${sport.active?'':' (inativa)'}</b>
+  <small>${esc(sport.days.map(day=>days[day]).join(', ')||'Dias a definir')}${sport.time?' · '+esc(sport.time):''}</small>
+  ${i===0?'<small>Faixa e grau · '+esc(s.rank||'Não informado')+'</small>':''}</div><span>${qty} ${qty===1?'presença':'presenças'}</span></div>`
+ }).join('')
+ const paid=s.paid.slice().sort().reverse()
+ pop('Ficha do aluno',`<div class="profile">
+  <div class="profile-name"><span aria-hidden="true">${esc(initials)}</span><div><h3>${esc(s.name)}</h3><small>Matrícula em ${esc(dateLabelBR(s.enrolledOn))}</small></div></div>
+  <dl>${item('Telefone / WhatsApp',contactPhone(s.phone))}${item('Nascimento',dateLabelBR(s.birth))}
+  ${item('E-mail',s.email,true)}${item('Contato de emergência',emergencyContact(s.emergency),true)}</dl>
+  <h3>Turmas e presenças</h3>${classes||'<small>Sem turma cadastrada.</small>'}
+  <h3>Mensalidade</h3>
+  <div class="profile-fee"><div><b>${money(bill?.fee??s.fee)}</b> · ${monthLabel(month())}
+   <small>${bill?'Vencimento em '+dateLabelBR(bill.due):s.fee?'Vencimento no dia '+Number(s.due):'Sem mensalidade'}</small></div>
+   ${bill?statusPill(bill.status):'<span class="pill">Sem cobrança</span>'}</div>
+  ${paid.length?`<details><summary>Pagamentos registrados (${paid.length})</summary>${paid.map(m=>`<div class="row"><span>${esc(monthLabel(m))}</span><b>${money(invoice(s,m).fee)}</b></div>`).join('')}</details>`:'<small>Nenhum pagamento registrado.</small>'}
+ </div>`)
+ const foot=document.createElement('div')
+ foot.className='dlg-foot profile-actions'
+ foot.innerHTML=`${valid?'':'<small>Edite a ficha e informe o telefone com DDD para usar o WhatsApp.</small>'}
+ <div class="actions"><button type="button" class="secondary" id="editStudent">Editar</button>
+ <button type="button" class="cta wa" id="studentMessage" ${valid?'':'disabled'}>${waIcon}Mensagem no WhatsApp</button></div>`
+ modal.querySelector('form').append(foot)
+ $('#editStudent').onclick=()=>{
+  student(j)
+  modal.querySelector('.dlg-foot .secondary').onclick=()=>studentCard(j)
+ }
+ $('#studentMessage').onclick=()=>{
+  direct(j)
+  const back=document.createElement('button')
+  back.type='button';back.className='link';back.textContent='‹ Voltar à ficha'
+  back.onclick=()=>studentCard(j)
+  modal.querySelector('.dlg-body').prepend(back)
+ }
+}
 function student(j,id){
  const base={ids:id==null?[]:[id],fee:120,due:10,paid:[],rank:'',since:today(),phone:'',birth:'',emergency:''}
  const s=db.students[j]||base
  const history=j!=null&&s.paid?.length?'<p class="muted">Pagamentos registrados: '+s.paid.slice().sort().map(m=>esc(monthLabel(m))).join(', ')+'</p>':''
- pop(j==null?'Novo aluno':'Ficha do aluno',field('Nome do aluno','name',s.name,'text','required maxlength="120"')+field('Data da matrícula','enrolledOn',s.enrolledOn||today(),'date','required min="2000-01-01" max="'+today()+'"')+field('E-mail (opcional)','email',s.email,'email','maxlength="150"')+'<div class="split">'+field('Telefone / WhatsApp','phone',s.phone,'tel','maxlength="24" inputmode="tel" autocomplete="off" placeholder="(11) 99999-0000"')+field('Data de nascimento','birth',s.birth,'date','max="'+today()+'"')+'</div>'+field('Contato de emergência','emergency',s.emergency,'text','maxlength="120" placeholder="Nome e telefone"')+'<fieldset onchange="toggleRank()"><legend>Modalidades do plano</legend><div class="checks">'+db.sports.map((x,i)=>x.active||s.ids.includes(i)?check('ids',i,s.ids.includes(i),x.name+(x.active?'':' (inativa)')):'').join('')+'</div></fieldset><div id="rank">'+field('Faixa e grau • '+db.sports[0].name,'rank',s.rank,'text','maxlength="40" placeholder="Ex. Azul, 1º grau"')+'<small>'+count(j,0,s.since)+' treinos desde o registro da graduação</small></div><div class="split">'+field('Total mensal (R$)','fee',s.fee,'number','min="0" max="99999" step=".01" required')+field('Dia do vencimento','due',s.due,'number','min="1" max="31" required')+'</div><small>Se o vencimento já passou na matrícula, a primeira cobrança fica para o mês seguinte. Mudanças de valor preservam os meses anteriores e os pagamentos registrados.</small>'+history,f=>{
+ pop(j==null?'Novo aluno':'Editar aluno',field('Nome do aluno','name',s.name,'text','required maxlength="120"')+field('Data da matrícula','enrolledOn',s.enrolledOn||today(),'date','required min="2000-01-01" max="'+today()+'"')+field('E-mail (opcional)','email',s.email,'email','maxlength="150"')+'<div class="split">'+field('Telefone / WhatsApp','phone',contactPhone(s.phone),'tel','maxlength="24" inputmode="tel" autocomplete="off" placeholder="(11) 9 9999-0000"')+field('Data de nascimento','birth',s.birth,'date','max="'+today()+'"')+'</div>'+field('Contato de emergência','emergency',emergencyContact(s.emergency),'text','maxlength="120" placeholder="Nome e telefone"')+'<fieldset onchange="toggleRank()"><legend>Modalidades do plano</legend><div class="checks">'+db.sports.map((x,i)=>x.active||s.ids.includes(i)?check('ids',i,s.ids.includes(i),x.name+(x.active?'':' (inativa)')):'').join('')+'</div></fieldset><div id="rank">'+field('Faixa e grau • '+db.sports[0].name,'rank',s.rank,'text','maxlength="40" placeholder="Ex. Azul, 1º grau"')+'<small>'+count(j,0,s.since)+' treinos desde o registro da graduação</small></div><div class="split">'+field('Total mensal (R$)','fee',s.fee,'number','min="0" max="99999" step=".01" required')+field('Dia do vencimento','due',s.due,'number','min="1" max="31" required')+'</div><small>Se o vencimento já passou na matrícula, a primeira cobrança fica para o mês seguinte. Mudanças de valor preservam os meses anteriores e os pagamentos registrados.</small>'+history,f=>{
   const name=f.get('name').trim(),ids=f.getAll('ids').map(Number),rank=f.get('rank').trim()
   if(!name||!ids.length)return 'Informe o nome e escolha pelo menos uma modalidade.'
   if(ids.some(i=>!s.ids.includes(i)&&members(i).length>=db.sports[i].max))return 'Uma das turmas escolhidas está lotada.'
   const email=f.get('email').trim().toLowerCase()
   if((email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))||email.length>150)return 'Confira o e-mail do aluno.'
   if(db.students.some((v,n)=>v.name.trim().toLowerCase()===name.toLowerCase()&&brPhone(v.phone)===brPhone(f.get('phone'))&&n!==j))return 'Já existe um aluno com este nome e telefone.'
-  const phone=f.get('phone').trim()
+  const phone=contactPhone(f.get('phone').trim())
   if(phone&&!brPhone(phone)&&phone!==s.phone)return 'Confira o telefone: informe DDD e número.'
   const birth=f.get('birth').trim()
   if(birth&&!/^\d{4}-\d{2}-\d{2}$/.test(birth))return 'Confira a data de nascimento.'
   if(birth&&birth>today())return 'A data de nascimento não pode estar no futuro.'
-  const emergency=f.get('emergency').trim()
+  const emergency=emergencyContact(f.get('emergency').trim())
   if(emergency.length>120)return 'Resuma o contato de emergência.'
   const prev=db.students[j]||s
   const enrolledOn=f.get('enrolledOn'),fee=+f.get('fee'),due=+f.get('due')
@@ -214,6 +258,11 @@ function student(j,id){
   updatePlan(prev,fee,due)
   db.students[j??db.students.length]={...prev,name,email,phone,birth,emergency,ids,rank,since:rank===(prev.rank||'')?(prev.since||today()):today()};save('Matrícula salva')
  })
+ const phoneInput=modal.querySelector('input[name=phone]')
+ phoneInput.oninput=e=>applyPhoneMask(phoneInput,e)
+ phoneInput.onblur=()=>{phoneInput.value=contactPhone(phoneInput.value)}
+ const emergencyInput=modal.querySelector('input[name=emergency]')
+ emergencyInput.onblur=()=>{emergencyInput.value=emergencyContact(emergencyInput.value)}
  toggleRank()
 }
 function toggleRank(){const r=$('#rank');if(r)r.hidden=!$('input[name=ids][value="0"]')?.checked}
@@ -237,7 +286,7 @@ function exportJson(){
 function csvCell(v){const raw=String(v??'');return '"'+(/^[\s]*[=+@-]/.test(raw)?"'":"")+raw.replace(/"/g,'""')+'"'}
 function exportCsv(){
  const head=['Nome','E-mail','Telefone','Nascimento','Contato de emergencia','Modalidades','Mensalidade','Vencimento','Faixa','Matrícula','Meses pagos']
- const lines=db.students.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(s=>[s.name,s.email,s.phone||'',s.birth||'',s.emergency||'',s.ids.map(i=>db.sports[i]?.name||'').join(' | '),money(s.fee).replace(/\s/g,' '),s.due,s.rank||'',s.enrolledOn||'',(s.paid||[]).slice().sort().join(' ')].map(csvCell).join(';'))
+ const lines=db.students.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(s=>[s.name,s.email,contactPhone(s.phone),s.birth||'',emergencyContact(s.emergency),s.ids.map(i=>db.sports[i]?.name||'').join(' | '),money(s.fee).replace(/\s/g,' '),s.due,s.rank||'',s.enrolledOn||'',(s.paid||[]).slice().sort().join(' ')].map(csvCell).join(';'))
  download('ct-dirceu-sanches-alunos-'+today()+'.csv','\ufeff'+[head.map(csvCell).join(';'),...lines].join('\r\n'),'text/csv;charset=utf-8')
  toast('CSV gerado')
 }

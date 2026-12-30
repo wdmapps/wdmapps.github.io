@@ -5,9 +5,46 @@ function brPhone(raw){
  if((n.length===11||n.length===12)&&n.startsWith('0'))n=n.slice(1)
  return /^[1-9]\d(?:[2-5]\d{7}|9\d{8})$/.test(n)?'55'+n:''
 }
+function nationalMask(digits){
+ if(!digits)return ''
+ const ddd=digits.slice(0,2),n=digits.slice(2)
+ if(!n)return '('+ddd
+ const mobile=n.startsWith('9')
+ const local=mobile?n.slice(1):n
+ const start=mobile?'9'+(local?' ':''):''
+ return '('+ddd+') '+start+local.slice(0,4)+(local.length>4?'-'+local.slice(4):'')
+}
 function formatPhone(raw){
- const n=brPhone(raw).slice(2)
- return n?'('+n.slice(0,2)+') '+n.slice(2,-4)+'-'+n.slice(-4):'Sem WhatsApp válido'
+ const digits=brPhone(raw).slice(2)
+ return digits?nationalMask(digits):'Sem WhatsApp válido'
+}
+function contactPhone(raw){
+ return brPhone(raw)?formatPhone(raw):String(raw||'')
+}
+function emergencyContact(text){
+ return String(text||'').replace(/(?<!\d)(?:\+?55[\s.-]*)?\(?[1-9]\d\)?[\s.-]*9[\s.-]*\d{4}[\s.-]*\d{4}(?!\d)/g,contactPhone)
+}
+function applyPhoneMask(input,event){
+ const raw=input.value,caret=input.selectionStart??raw.length
+ const digits=raw.replace(/\D/g,'')
+ let n=digits,offset=0,prefix=''
+ const international=raw.trimStart().startsWith('+')
+ if(international&&!digits.startsWith('55'))return
+ if(international||(/^55/.test(digits)&&digits.length>=12&&!raw.startsWith('('))){
+  offset=2;n=digits.slice(2)
+  if(n.length<11&&!(n.length===10&&n[2]!=='9'))prefix='+55 '
+ }else if(n.startsWith('0')){offset=1;n=n.slice(1)}
+ if(n.length>11){if(brPhone(raw))input.value=formatPhone(raw);return}
+ const masked=prefix+nationalMask(n)
+ if(masked===raw)return
+ const count=raw.slice(0,caret).replace(/\D/g,'').length-offset
+ let pos=prefix.length,seen=0
+ while(pos<masked.length&&seen<count){if(/\d/.test(masked[pos]))seen++;pos++}
+ if(event.inputType==='deleteContentBackward'&&caret<raw.length){
+  while(pos>0&&/\D/.test(masked[pos-1]))pos--
+ }
+ input.value=masked
+ input.setSelectionRange(pos,pos)
 }
 function waLink(phone,text){
  const n=brPhone(phone)
