@@ -4,9 +4,18 @@ service cloud.firestore {
     // Contas administrativas ficam em /admins/{uid} (nunca no código público).
     // O titular da academia entra por /private/setup.ownerEmail enquanto não for
     // promovido para /admins/{uid}. Nenhum dos dois documentos é legível no cliente.
+    // Enquanto houver troca de senha obrigatória em /passwordFlags/{uid} com
+    // mustChange == true, os dados ficam bloqueados até o próprio usuário concluir
+    // a troca (o cliente só pode marcar mustChange como false).
+    function passwordChangePending() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/passwordFlags/$(request.auth.uid))
+        && get(/databases/$(database)/documents/passwordFlags/$(request.auth.uid)).data.mustChange == true;
+    }
     function verified() {
       return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.firebase.sign_in_provider == 'password';
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && !passwordChangePending();
     }
     function email() { return request.auth.token.email.lower(); }
     function admin() {
@@ -96,6 +105,19 @@ service cloud.firestore {
     }
     match /private/setup {
       allow read, write: if false;
+    }
+    match /passwordFlags/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'password';
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && resource.data.mustChange == true
+        && request.resource.data.mustChange == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange','clearedAt'])
+        && request.resource.data.clearedAt == request.time;
+      allow create, delete: if false;
     }
     match /private/academy {
       allow get: if admin();

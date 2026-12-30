@@ -1,8 +1,8 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js'
 import {getAuth,browserLocalPersistence,browserSessionPersistence,setPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,onAuthStateChanged,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js'
-import {getFirestore,doc,getDoc,getDocFromServer,collection,onSnapshot,getDocs,runTransaction,query,orderBy,limit,serverTimestamp,writeBatch} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js'
+import {getFirestore,doc,getDoc,getDocFromServer,collection,onSnapshot,getDocs,runTransaction,query,orderBy,limit,serverTimestamp,writeBatch,updateDoc} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js'
 const app=initializeApp({apiKey:'AIzaSyAbeQNhLP0pLh8D8pVy9dnX-qJdmx_OywI',authDomain:'wdm-fight-dirceu.firebaseapp.com',projectId:'wdm-fight-dirceu',appId:'1:773178905318:web:769ac59f142f777c54a127'})
-const auth=getAuth(app),fs=getFirestore(app),state=doc(fs,'private','academy')
+const auth=getAuth(app),fs=getFirestore(app),state=doc(fs,'private','academy'),passwordRef=uid=>doc(fs,'passwordFlags',uid)
 const SITE='https://wdmapps.com.br/dirceu/'
 const mailLink={url:SITE,handleCodeInApp:false}
 const result=(t,error=false)=>{const el=$('#result');el.textContent=t;el.classList.toggle('error',error)}
@@ -192,36 +192,93 @@ function normalizeDb(){
   if(!s.payLog||typeof s.payLog!=='object')s.payLog={}
  })
 }
-onAuthStateChanged(auth,async user=>{
- const run=++authRun
+let forceBusy=false
+function resetSessionUi(){
  clearSubs()
  document.body.classList.add('locked')
  isOwner=false
- if(!user){account='';$('main').replaceChildren();rollCache={};db=seed();prior=null;if(!authBusy&&modal.open)modal.close();buttons(false);$('#history').hidden=false;result(authNotice||DEFAULT_RESULT);authNotice='';return}
- if(!user.emailVerified){document.body.classList.add('locked');buttons(false);result(DEFAULT_RESULT);return}
+ $('#access')?.classList.remove('force')
+ const el=$('#force');if(el){el.hidden=true;el.innerHTML=''}
+}
+function forceScreen(user){
+ const el=$('#force');if(!el)return
+ let changed=false
+ el.innerHTML='<img src="logod.webp" alt="Centro de Treinamento Dirceu Sanches" width="1005" height="390"><h1>Crie uma nova senha</h1>'
+  +'<p class="muted">Você entrou com uma senha temporária. Para continuar no painel, defina uma senha pessoal com pelo menos 10 caracteres.</p>'
+  +'<form id="forceForm" method="post">'
+  +pwField('Senha atual (temporária)','forceCurrent','current','current-password')
+  +pwField('Nova senha','forceNext','next','new-password','minlength="10" maxlength="128"')
+  +pwField('Confirmar nova senha','forceConfirm','confirm','new-password','minlength="10" maxlength="128"')
+  +'<p class="error" id="forceError" role="alert"></p>'
+  +'<button class="cta" type="submit" id="forceSave">Salvar nova senha e entrar</button></form>'
+  +'<div class="actions"><button type="button" class="secondary" id="forceOut">Sair</button></div>'
+ el.hidden=false
+ $('#access').classList.add('force')
+ document.body.classList.add('locked')
+ el.querySelector('#forceOut').onclick=()=>window.leave()
+ el.querySelector('#forceForm').onsubmit=async e=>{
+  e.preventDefault()
+  const error=el.querySelector('#forceError'),btn=el.querySelector('#forceSave')
+  if(btn.disabled)return
+  const cur=el.querySelector('#forceCurrent').value,next=el.querySelector('#forceNext').value,conf=el.querySelector('#forceConfirm').value
+  error.textContent=''
+  if(!changed){
+   if(!cur){error.textContent='Informe a senha atual.';return}
+   if(next.length<10){error.textContent='Escolha uma nova senha com pelo menos 10 caracteres.';return}
+   if(next!==conf){error.textContent='As duas senhas novas precisam ser iguais.';return}
+   if(next===cur){error.textContent='A nova senha precisa ser diferente da senha atual.';return}
+  }
+  if(!auth.currentUser||auth.currentUser.uid!==user.uid){location.reload();return}
+  forceBusy=true;authBusy=true;btn.disabled=true;const label=btn.textContent;btn.textContent='Salvando…'
+  try{
+   if(!changed){
+    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,cur))
+    await updatePassword(user,next)
+    changed=true
+   }
+   await updateDoc(passwordRef(user.uid),{mustChange:false,clearedAt:serverTimestamp()})
+   forceBusy=false;authBusy=false
+   toast('Nova senha salva')
+   await loadPanel(user)
+  }catch(e2){
+   forceBusy=false;authBusy=false;btn.disabled=false;btn.textContent=label
+   error.textContent=changed?'Sua senha já foi alterada, mas não foi possível concluir. Toque em “Salvar nova senha e entrar” novamente.':(['auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(e2?.code)?'A senha atual está incorreta.':authError(e2,'password'))
+  }
+ }
+ el.querySelector('#forceCurrent')?.focus()
+}
+async function loadPanel(user){
+ const run=++authRun
+ resetSessionUi()
  account=user.email.toLowerCase();buttons(true);result('Carregando painel…')
  try{
+  const flag=await getDocFromServer(passwordRef(user.uid))
+  if(run!==authRun)return
+  if(flag.exists()&&flag.data().mustChange===true){forceScreen(user);return}
   const snap=await getDocFromServer(state)
   if(run!==authRun)return
   isOwner=true
-  {
-   db=snap.exists()?JSON.parse(snap.data().payload):seed()
-   normalizeDb()
-   rev=snap.data()?.rev||0;prior=structuredClone(db)
-   tabs=ADMIN_TABS.slice();page=0;$('#history').hidden=false
-   await migrateLegacyRoll()
-   if(run!==authRun)return
-   watchRolls()
-   unsub.push(onSnapshot(state,s=>{if(s.metadata.hasPendingWrites||saving||!s.exists()||s.data().rev<=rev)return
-    if(modal.open){if(gallery.open)gallery.close();modal.close();toast('Dados atualizados em outro aparelho. Reabra a ficha para continuar.')}
-    rev=s.data().rev;db=JSON.parse(s.data().payload);normalizeDb();prior=structuredClone(db);watchRolls();render()},e=>{if(e.code==='permission-denied')leave();else oops(e)}))
-  }
+  db=snap.exists()?JSON.parse(snap.data().payload):seed()
+  normalizeDb()
+  rev=snap.data()?.rev||0;prior=structuredClone(db)
+  tabs=ADMIN_TABS.slice();page=0;$('#history').hidden=false
+  await migrateLegacyRoll()
+  if(run!==authRun)return
+  watchRolls()
+  unsub.push(onSnapshot(state,s=>{if(s.metadata.hasPendingWrites||saving||!s.exists()||s.data().rev<=rev)return
+   if(modal.open){if(gallery.open)gallery.close();modal.close();toast('Dados atualizados em outro aparelho. Reabra a ficha para continuar.')}
+   rev=s.data().rev;db=JSON.parse(s.data().payload);normalizeDb();prior=structuredClone(db);watchRolls();render()},e=>{if(e.code==='permission-denied')leave();else oops(e)}))
   document.body.classList.remove('locked');render()
-
  }catch(e){
   if(run!==authRun)return
   isOwner=false;authNotice=e.code==='permission-denied'?'Acesso restrito à administração.':'O painel está indisponível. Confira a conexão e tente novamente.';await signOut(auth)
  }
+}
+onAuthStateChanged(auth,async user=>{
+ if(forceBusy)return
+ if(!user){++authRun;resetSessionUi();account='';$('main').replaceChildren();rollCache={};db=seed();prior=null;if(!authBusy&&modal.open)modal.close();buttons(false);$('#history').hidden=false;result(authNotice||DEFAULT_RESULT);authNotice='';return}
+ if(!user.emailVerified){++authRun;resetSessionUi();buttons(false);result(DEFAULT_RESULT);return}
+ await loadPanel(user)
 })
 
 const logRef=()=>doc(collection(fs,'audit'))

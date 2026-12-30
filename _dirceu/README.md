@@ -11,8 +11,9 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 
       firebase deploy --only firestore:rules --project wdm-fight-dirceu
 
-- O cadastro do titular no primeiro acesso é liberado por `/private/setup` com o campo `ownerEmail` (e-mail em minúsculas), criado pelo Console ou Admin SDK. Depois que a conta existir e o e-mail estiver confirmado, copie o UID de Authentication para `/admins/{uid}` e remova `/private/setup`.
-- `/admins/{uid}` e `/private/setup` têm `allow read, write: if false` para clientes. `exists()`/`get()` nas regras continuam funcionando.
+- O cadastro do titular no primeiro acesso é liberado por `/private/setup` com o campo `ownerEmail` (e-mail em minúsculas), criado pelo Console ou Admin SDK. Depois que a conta existir e o e-mail estiver confirmado, copie o UID de Authentication para `/admins/{uid}` (pode manter `/private/setup`; não é necessário apagar nada).
+- `/admins/{uid}`, `/private/setup` e `/passwordFlags/{uid}` não são graváveis pelo cliente (em `passwordFlags`, o próprio usuário só pode ler a sua marcação e alterá-la de `mustChange: true` para `false` com `clearedAt`, após trocar a senha). `exists()`/`get()` nas regras continuam funcionando.
+- Troca obrigatória de senha: quando o acesso precisa ser liberado sem depender de e-mail (por exemplo, mensagens do Firebase filtradas pelo Yahoo), o Admin SDK/Identity Toolkit define uma senha temporária forte e marca `emailVerified: true` na conta; em seguida crie `/passwordFlags/{uid}` com `{ mustChange: true, by: <uid-admin>, at: <timestamp> }`. Enquanto `mustChange` for `true`, as regras negam todo o painel para aquele UID. No próximo login o portal mostra a tela "Crie uma nova senha", exige a senha temporária + nova senha (10+ caracteres, diferente da temporária), chama `updatePassword` e só então grava `mustChange: false` e `clearedAt`. Nunca grave e-mails, UIDs, senhas temporárias ou definitivas neste repositório.
 - O antigo mural foi removido do portal: não há mais abas nem telas de mural, e `/groups/{g}/posts` e curtidas (`/likes`) ficam sem regra de acesso (negação padrão para todos os clientes).
 - Nunca grave e-mails, UIDs ou senhas de administradores neste repositório público. Os testes usam apenas domínios fictícios (`example.test`).
 
@@ -31,8 +32,9 @@ O site é estático (GitHub Pages em `https://wdmapps.com.br/dirceu/`), instalá
 - Provedor habilitado: E-mail/senha.
 - Em Authentication > Configurações > Domínios autorizados, mantenha `wdmapps.com.br` na lista. Os links de confirmação e recuperação usam `continueUrl` = `https://wdmapps.com.br/dirceu/`.
 - O cadastro ("Primeiro acesso") cria a conta e envia o link de confirmação. O painel só é liberado com `emailVerified`.
-- "Esqueci a senha" responde de forma neutra para e-mails sem conta.
+- "Esqueci a senha" responde de forma neutra para e-mails sem conta (e também quando o Firebase está com a privacidade de e-mail aprimorada, mesmo para e-mails que não existem). O envio padrão do Firebase usa `noreply@<projeto>.firebaseapp.com`; no plano Spark não há SMTP próprio, e provedores como o Yahoo costumam filtrar/rejeitar essas mensagens. Para acesso crítico, use senha temporária + troca obrigatória (acima) em vez de depender do e-mail.
 - Administradores são reconhecidos por `/admins/{uid}` (ou pelo titular em `/private/setup`) e também precisam ter e-mail confirmado e login por senha.
+- No primeiro login com senha temporária, o portal bloqueia o painel até a troca de senha (`/passwordFlags/{uid}` com `mustChange: true`); a tela de troca não pode ser fechada e a senha nova precisa ter 10+ caracteres e ser diferente da temporária.
 - "Manter conectado neste aparelho" (`#keep`, desmarcado por padrão) escolhe `browserLocalPersistence` ou `browserSessionPersistence`.
 - Após a autenticação, apenas a leitura autorizada de `private/academy` libera o painel. Criar conta não concede acesso administrativo.
 - Ações sensíveis da conta (alterar senha em "Minha conta") exigem reautenticação com a senha atual.
@@ -54,7 +56,7 @@ Requisitos: Node 22+, Java 21+, Firebase CLI e os pacotes `firebase` e `@firebas
     cd _dirceu
     firebase emulators:exec --project demo-dirceu --only firestore "node rules.test.mjs"
 
-Os testes cobrem: anônimo/não verificado, admin por `/admins/{uid}`, titular por `/private/setup`, validação de `private/academy`, auditoria, matrículas (incluindo listagem admin de `/members`), leitura da própria matrícula, avisos, solicitações de acesso, chamada em subcoleção, faltas (hoje e futuras), bloqueios de escrita e a negação de leitura/escrita do antigo mural (`posts` e curtidas).
+Os testes cobrem: anônimo/não verificado, admin por `/admins/{uid}`, titular por `/private/setup`, troca obrigatória de senha em `/passwordFlags/{uid}` (bloqueio do painel até a conclusão pelo próprio usuário), validação de `private/academy`, auditoria, matrículas (incluindo listagem admin de `/members`), leitura da própria matrícula, avisos, solicitações de acesso, chamada em subcoleção, faltas (hoje e futuras), bloqueios de escrita e a negação de leitura/escrita do antigo mural (`posts` e curtidas).
 
 Para validar o cálculo das mensalidades, os valores históricos e as mensagens do WhatsApp sem rede, execute na raiz do projeto o comando abaixo.
 

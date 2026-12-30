@@ -121,6 +121,70 @@ test('titular por /private/setup.ownerEmail e admin por /admins/{uid} acessam o 
   await assertFails(setDoc(doc(outsider, 'members', 'novo2@example.test'), member()))
 })
 
+test('troca obrigatória de senha bloqueia o painel até o próprio usuário concluir', async () => {
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore()
+    await setDoc(doc(db, 'passwordFlags', OWNER_UID), { mustChange: true, by: ADMIN_UID, at: Timestamp.fromMillis(1) })
+    await setDoc(doc(db, 'passwordFlags', ADMIN_UID), { mustChange: true, by: ADMIN_UID, at: Timestamp.fromMillis(1) })
+    await setDoc(doc(db, 'private', 'academy'), { payload: '{"sports":[]}', rev: 1, by: ADMIN_UID, at: Timestamp.fromMillis(1) })
+  })
+  const owner = dbFor(OWNER_UID, OWNER_EMAIL)
+  const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
+  const student = dbFor(STUDENT_UID, STUDENT_EMAIL)
+  const ownerFlag = doc(owner, 'passwordFlags', OWNER_UID)
+  const adminFlag = doc(admin, 'passwordFlags', ADMIN_UID)
+
+  // Titular e admin com mustChange: true ficam sem acesso ao painel.
+  await assertFails(getDoc(doc(owner, 'private', 'academy')))
+  await assertFails(setDoc(doc(owner, 'members', 'bloqueado@example.test'), member()))
+  await assertFails(getDoc(doc(admin, 'private', 'academy')))
+  await assertFails(setDoc(doc(admin, 'members', 'bloqueado@example.test'), member()))
+  await assertSucceeds(getDoc(doc(student, 'members', STUDENT_EMAIL)))
+
+  // Cada usuário só lê a própria marcação; anônimo, não verificado e outro provedor não leem.
+  await assertSucceeds(getDoc(ownerFlag))
+  await assertSucceeds(getDoc(adminFlag))
+  await assertSucceeds(getDoc(doc(student, 'passwordFlags', STUDENT_UID)))
+  await assertFails(getDoc(doc(owner, 'passwordFlags', ADMIN_UID)))
+  await assertFails(getDoc(doc(admin, 'passwordFlags', OWNER_UID)))
+  await assertFails(getDoc(doc(student, 'passwordFlags', OWNER_UID)))
+  const anon = testEnv.unauthenticatedContext().firestore()
+  await assertFails(getDoc(doc(anon, 'passwordFlags', OWNER_UID)))
+  await assertFails(getDoc(doc(dbFor(OWNER_UID, OWNER_EMAIL, { verified: false }), 'passwordFlags', OWNER_UID)))
+  await assertFails(getDoc(doc(dbFor(OWNER_UID, OWNER_EMAIL, { provider: 'google.com' }), 'passwordFlags', OWNER_UID)))
+
+  // Clientes não criam, apagam, sobrescrevem nem alteram campos além de mustChange/clearedAt.
+  await assertFails(setDoc(doc(owner, 'passwordFlags', 'novo-uid'), { mustChange: false }))
+  await assertFails(setDoc(doc(student, 'passwordFlags', STUDENT_UID), { mustChange: false, clearedAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(admin, 'passwordFlags', OWNER_UID), { mustChange: false }))
+  await assertFails(deleteDoc(ownerFlag))
+  await assertFails(updateDoc(ownerFlag, { mustChange: false }))
+  await assertFails(updateDoc(ownerFlag, { mustChange: false, clearedAt: Timestamp.fromMillis(1) }))
+  await assertFails(updateDoc(ownerFlag, { mustChange: true, clearedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ownerFlag, { clearedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ownerFlag, { mustChange: false, clearedAt: serverTimestamp(), extra: 1 }))
+  await assertFails(updateDoc(ownerFlag, { mustChange: false, clearedAt: serverTimestamp(), by: OWNER_UID }))
+  await assertFails(updateDoc(doc(admin, 'passwordFlags', OWNER_UID), { mustChange: false, clearedAt: serverTimestamp() }))
+  await assertFails(updateDoc(doc(student, 'passwordFlags', OWNER_UID), { mustChange: false, clearedAt: serverTimestamp() }))
+
+  // O próprio titular conclui a troca e o painel é liberado só para ele.
+  await assertSucceeds(updateDoc(ownerFlag, { mustChange: false, clearedAt: serverTimestamp() }))
+  const cleared = await getDoc(ownerFlag)
+  assert.equal(cleared.data().mustChange, false)
+  assert.ok(cleared.data().clearedAt)
+  await assertSucceeds(getDoc(doc(owner, 'private', 'academy')))
+  await assertSucceeds(setDoc(doc(owner, 'members', 'liberado@example.test'), member()))
+  await assertFails(updateDoc(ownerFlag, { mustChange: true, clearedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ownerFlag, { mustChange: false, clearedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(ownerFlag))
+  await assertFails(getDoc(doc(admin, 'private', 'academy')))
+
+  // O admin só é liberado quando ele mesmo conclui a própria troca.
+  await assertSucceeds(updateDoc(adminFlag, { mustChange: false, clearedAt: serverTimestamp() }))
+  await assertSucceeds(getDoc(doc(admin, 'private', 'academy')))
+  await assertFails(updateDoc(adminFlag, { mustChange: true, clearedAt: serverTimestamp() }))
+})
+
 test('private/academy valida formato, autor, tamanho e avanço de rev', async () => {
   const admin = dbFor(ADMIN_UID, 'pessoa@example.test')
   const state = doc(admin, 'private', 'academy')

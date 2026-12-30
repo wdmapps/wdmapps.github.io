@@ -98,18 +98,20 @@ body.locked>:not(#access):not(dialog),body.locked>dialog:not([open]),body:not(.l
 
 /* Login e solicitação de acesso */
 #access{display:grid;place-items:center;min-height:100dvh;padding:20px;background:radial-gradient(ellipse at 50% 0%,#4c1516,transparent 62%),#0a090c}
-#login,#pending{width:min(420px,100%);background:#141416;border:1px solid #383237;border-top:3px solid #f34436;border-radius:20px;box-shadow:0 20px 72px #0008;padding:clamp(18px,5vw,32px)}
-#access.pending #login{display:none}
-#access:not(.pending) #pending{display:none}
-#login img,#pending img{display:block;margin:auto;width:76%;height:auto}
-#login h1,#pending h1{font-size:1.8rem;margin:20px 0 10px}
-#login .field{margin:14px 0;font-size:1rem;color:inherit}
-#login label{display:block;font-weight:600}
-#login .cta{width:100%;margin:12px 0 16px}
+#login,#pending,#force{width:min(420px,100%);background:#141416;border:1px solid #383237;border-top:3px solid #f34436;border-radius:20px;box-shadow:0 20px 72px #0008;padding:clamp(18px,5vw,32px)}
+#access.pending #login,#access.force #login{display:none}
+#access:not(.pending) #pending,#access:not(.force) #force{display:none}
+#login img,#pending img,#force img{display:block;margin:auto;width:76%;height:auto}
+#login h1,#pending h1,#force h1{font-size:1.8rem;margin:20px 0 10px}
+#login .field,#force .field{margin:14px 0;font-size:1rem;color:inherit}
+#login label,#force label{display:block;font-weight:600}
+#login .cta,#force .cta{width:100%;margin:12px 0 16px}
 #login .row{font-size:.91rem;flex-wrap:wrap;gap:10px}
 #login .keep{display:flex;align-items:center;gap:10px;margin:2px 0 4px;font-size:.93rem;color:#dcdce3;font-weight:500;cursor:pointer}
-#login p,#pending p{margin-top:14px;color:#cbc5c9}
-#login p.error,#pending p.error{color:#ffaf9f}
+#login p,#pending p,#force p{margin-top:14px;color:#cbc5c9}
+#login p.error,#pending p.error,#force p.error{color:#ffaf9f}
+#force .actions{justify-content:center;margin-top:12px}
+#force .actions .secondary{width:100%}
 #login .help{margin-top:16px;padding-top:14px;border-top:1px solid #2e2a2e;font-size:.87rem;text-align:center;color:#b9b3b8}
 #login .help a{font-weight:700;white-space:nowrap}
 #pending .actions{margin-top:16px}
