@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Forca Arcana — Jogo de Forca 3D</title>
+    <meta
+      name="description"
+      content="Um jogo de forca 3D mágico para dois jogadores: escreva uma palavra secreta e uma dica, passe o dispositivo e deixe a outra pessoa adivinhar as letras."
+    />
+    <meta name="theme-color" content="#071426" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="canonical" href="https://wdmapps.com.br/jogos/forca-arcana/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="WDM Apps" />
+    <meta property="og:title" content="Forca Arcana — Jogo de Forca 3D" />
+    <meta property="og:description" content="Crie um desafio com palavra secreta e dica, passe o dispositivo e deixe a outra pessoa adivinhar. Forca 3D para dois jogadores, grátis e offline." />
+    <meta property="og:url" content="https://wdmapps.com.br/jogos/forca-arcana/" />
+    <meta property="og:image" content="https://wdmapps.com.br/jogos/forca-arcana/icons/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Forca Arcana" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <script type="module" crossorigin src="./assets/index-DSEEKXrn.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/style-UMn0qz9t.css">
+  </head>
+  <body class="is-booting">
+    <!-- Ícones e marca -->
+    <svg class="svg-defs" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="grad-gold" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="54" y2="56">
+          <stop offset="0" stop-color="#fff2c4" />
+          <stop offset="0.48" stop-color="#f6c76a" />
+          <stop offset="1" stop-color="#c5842f" />
+        </linearGradient>
+        <radialGradient id="grad-brand-bg" cx="50%" cy="35%" r="75%">
+          <stop offset="0" stop-color="#1b4676" />
+          <stop offset="0.55" stop-color="#0a1c3a" />
+          <stop offset="1" stop-color="#040913" />
+        </radialGradient>
+
+        <symbol id="i-brand" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="31" fill="url(#grad-brand-bg)" />
+          <circle cx="32" cy="32" r="28.5" fill="none" stroke="url(#grad-gold)" stroke-width="1.8" />
+          <circle cx="32" cy="32" r="24.2" fill="none" stroke="#8ee4ff" stroke-width="1.2" opacity=".5" stroke-dasharray=".5 5.4" stroke-linecap="round" />
+          <g fill="none" stroke="url(#grad-gold)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 48.5V20.5" />
+            <path d="M16 20h30" />
+            <path d="M20.2 30.6 33 20.8" />
+            <path d="M16.5 49.6h10" />
+          </g>
+          <path d="M43 21v8.5" stroke="#f2d9a2" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="43" cy="36.4" r="5.2" fill="none" stroke="#f2d9a2" stroke-width="1.7" />
+          <path d="M43 32.3l1.4 2.7 2.7 1.4-2.7 1.4-1.4 2.7-1.4-2.7-2.7-1.4 2.7-1.4 1.4-2.7Z" fill="#ffe9b0" />
+          <circle cx="20.2" cy="20.2" r="2.3" fill="#ffe9b0" />
+        </symbol>
+
+        <symbol id="i-sound-on" viewBox="0 0 24 24">
+          <path d="M11 5 6.5 8.7H3v6.6h3.5L11 19V5Z" />
+          <path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8" />
+          <path d="M18.2 5.8a8.8 8.8 0 0 1 0 12.4" />
+        </symbol>
+        <symbol id="i-sound-off" viewBox="0 0 24 24">
+          <path d="M11 5 6.5 8.7H3v6.6h3.5L11 19V5Z" />
+          <path d="m15.5 9.5 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="i-install" viewBox="0 0 24 24">
+          <path d="M12 3v11m0 0 4-4m-4 4-4-4" />
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        </symbol>
+        <symbol id="i-arrow-right" viewBox="0 0 24 24">
+          <path d="M4 12h15m0 0-6-6m6 6-6 6" />
+        </symbol>
+        <symbol id="i-arrow-left" viewBox="0 0 24 24">
+          <path d="M20 12H5m0 0 6-6m-6 6 6 6" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+          <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+          <circle cx="12" cy="15.5" r="1.1" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24">
+          <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24">
+          <path d="m3 3 18 18" />
+          <path d="M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.8M6.2 6.8A15.8 15.8 0 0 0 2.5 12s3.5 6 9.5 6c1.3 0 2.5-.3 3.6-.7" />
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </symbol>
+        <symbol id="i-bulb" viewBox="0 0 24 24">
+          <path d="M9 18.2h6m-5 3h4" />
+          <path d="M8.2 14.6a6 6 0 1 1 7.6 0c-.7.6-1.1 1.2-1.1 2.1H9.3c0-.9-.4-1.5-1.1-2.1Z" />
+        </symbol>
+        <symbol id="i-dice" viewBox="0 0 24 24">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+          <circle cx="8.3" cy="8.3" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="15.7" cy="15.7" r="1.5" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-handoff" viewBox="0 0 24 24">
+          <path d="M4 8h15m0 0-4-4m4 4-4 4" />
+          <path d="M20 16H5m0 0 4-4m-4 4 4 4" />
+          <rect x="9.2" y="10.6" width="5.6" height="2.8" rx="1.4" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-flame" viewBox="0 0 24 24">
+          <path d="M12 2.5c1 3.4 5 5.6 5 10.5a5 5 0 0 1-10 0c0-1.9.9-3.3 1.9-4.5.2 1.6 1 2.5 1.9 3-.2-3.3.1-6.3 1.2-9Z" />
+          <path d="M12 20.4c-1.3 0-2.3-1-2.3-2.3 0-.9.5-1.5 1.1-2 .2.7.6 1.2 1.2 1.5.6-.5 1-1 1.2-1.7.6.6 1.1 1.4 1.1 2.2 0 1.3-1 2.3-2.3 2.3Z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-crown" viewBox="0 0 24 24">
+          <path d="m3 8 4.6 3.6L12 5l4.4 6.6L21 8l-2 10H5L3 8Z" />
+          <path d="M6.5 21h11" />
+          <circle cx="12" cy="14" r="1.2" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24">
+          <path d="M20.2 14.8A8.8 8.8 0 0 1 9.2 3.8a8.8 8.8 0 1 0 11 11Z" />
+          <path d="M16.5 5.2v3m-1.5-1.5h3" />
+        </symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24">
+          <path d="M20 11a8 8 0 0 0-14.7-4.2L4 8.5M4 4v4.5h4.5" />
+          <path d="M4 13a8 8 0 0 0 14.7 4.2L20 15.5M20 20v-4.5h-4.5" />
+        </symbol>
+        <symbol id="i-home" viewBox="0 0 24 24">
+          <path d="m3 11 9-8 9 8" />
+          <path d="M5.5 9.5V20h13V9.5" />
+          <path d="M10 20v-5.5h4V20" />
+        </symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24">
+          <path d="M11 3.5 12.7 9l5.5 1.8-5.5 1.8L11 18l-1.7-5.4L3.8 10.8 9.3 9 11 3.5Z" />
+          <path d="m18.5 15.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12.5 4.3 4.3L19 7" />
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5" />
+          <circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-keyboard" viewBox="0 0 24 24">
+          <rect x="2.5" y="6" width="19" height="12" rx="2.6" />
+          <path d="M6.5 10h.01M10.2 10h.01M13.9 10h.01M17.5 10h.01M8 14h8" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <!-- Cena 3D -->
+    <canvas id="world" aria-hidden="true"></canvas>
+    <div class="scene-vignette" aria-hidden="true"></div>
+    <div class="scene-grain" aria-hidden="true"></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+
+    <!-- Tela de carregamento -->
+    <div class="boot" id="boot" aria-hidden="true">
+      <div class="boot-inner">
+        <svg class="boot-mark"><use href="#i-brand" /></svg>
+        <p class="boot-title">FORCA ARCANA</p>
+        <div class="boot-track"><span></span></div>
+        <p class="boot-text" id="bootText">Preparando o enigma…</p>
+      </div>
+    </div>
+
+    <div id="app" data-screen="home">
+      <!-- Barra superior -->
+      <header class="topbar">
+        <button class="brand" id="brandBtn" type="button" aria-label="Forca Arcana — voltar ao início">
+          <svg class="brand-mark" aria-hidden="true"><use href="#i-brand" /></svg>
+          <span class="brand-text"><strong>FORCA</strong><em>ARCANA</em></span>
+        </button>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="soundBtn" type="button" aria-label="Desativar som" aria-pressed="true" title="Som">
+            <svg class="icon" aria-hidden="true"><use id="soundIconUse" href="#i-sound-on" /></svg>
+          </button>
+          <button class="pill-btn install-btn" id="installBtn" type="button" aria-label="Instalar aplicativo" title="Instalar aplicativo">
+            <svg class="icon" aria-hidden="true"><use href="#i-install" /></svg>
+            <span>Instalar app</span>
+          </button>
+          <button class="pill-btn pill-btn-danger" id="newGameBtn" type="button" aria-label="Novo jogo" title="Novo jogo" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh" /></svg>
+            <span>Novo jogo</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="ui">
+        <!-- TELA INICIAL -->
+        <section class="screen screen-home" id="screen-home" aria-labelledby="homeTitle">
+          <div class="home-layout">
+            <div class="home-copy">
+              <p class="eyebrow"><span class="eyebrow-dot"></span> JOGO DE FORCA · 2 JOGADORES</p>
+              <h1 id="homeTitle">Desafie.<br /><span class="text-gradient">Desvende.</span></h1>
+              <p class="home-lead">
+                Um segredo, uma dica e seis chances. Crie o desafio e passe o dispositivo para quem vai adivinhar.
+              </p>
+              <ul class="home-steps" aria-label="Como funciona">
+                <li><span>1</span>Você escreve a palavra e a dica</li>
+                <li><span>2</span>Passa o dispositivo</li>
+                <li><span>3</span>A outra pessoa adivinha as letras</li>
+              </ul>
+            </div>
+
+            <form class="setup-card glass" id="setupForm" novalidate autocomplete="off">
+              <div class="setup-head">
+                <div>
+                  <p class="card-kicker">JOGADOR 1</p>
+                  <h2>Crie o desafio</h2>
+                </div>
+                <button type="button" class="suggest-btn" id="inspireBtn" title="Sortear uma palavra e uma dica">
+                  <svg class="icon" aria-hidden="true"><use href="#i-dice" /></svg>
+                  <span>Sortear</span>
+                </button>
+              </div>
+
+              <div class="field" id="wordField">
+                <div class="field-top">
+                  <label for="secretWord">Palavra secreta</label>
+                  <span class="field-count" id="wordCount">0/12 letras</span>
+                </div>
+                <div class="input-shell">
+                  <svg class="icon input-icon" aria-hidden="true"><use href="#i-lock" /></svg>
+                  <input
+                    id="secretWord"
+                    name="secretWord"
+                    type="password"
+                    inputmode="text"
+                    placeholder="Ex.: BIBLIOTECA"
+                    maxlength="16"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    autocorrect="off"
+                    spellcheck="false"
+                    aria-describedby="wordHelp formError"
+                  />
+                  <button type="button" class="input-action" id="toggleWord" aria-label="Mostrar palavra secreta" aria-pressed="false">
+                    <svg class="icon" aria-hidden="true"><use id="eyeIconUse" href="#i-eye" /></svg>
+                  </button>
+                </div>
+                <p class="field-help" id="wordHelp">Só o jogador 1 vê. Acentos são ignorados nos palpites.</p>
+              </div>
+
+              <div class="field" id="hintField">
+                <div class="field-top">
+                  <label for="hintInput">Dica</label>
+                  <span class="field-count" id="hintCount">0/70</span>
+                </div>
+                <div class="input-shell">
+                  <svg class="icon input-icon" aria-hidden="true"><use href="#i-bulb" /></svg>
+                  <input
+                    id="hintInput"
+                    name="hintInput"
+                    type="text"
+                    placeholder="Ex.: Lugar cheio de histórias"
+                    maxlength="70"
+                    autocomplete="off"
+                    autocapitalize="sentences"
+                    aria-describedby="formError"
+                  />
+                </div>
+              </div>
+
+              <p class="form-error" id="formError" role="alert" hidden></p>
+
+              <button type="submit" class="btn btn-primary btn-lg btn-block" id="createBtn">
+                <span>Criar desafio</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right" /></svg>
+              </button>
+
+              <div class="setup-foot">
+                <span><svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg> Nada sai do dispositivo</span>
+                <span><svg class="icon" aria-hidden="true"><use href="#i-sparkles" /></svg> Grátis e funciona offline</span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- TELA DE PASSAGEM -->
+        <section class="screen screen-handoff" id="screen-handoff" aria-labelledby="handoffTitle" aria-hidden="true">
+          <div class="handoff-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="handoffTitle" aria-describedby="handoffText">
+            <div class="handoff-icon" aria-hidden="true">
+              <svg class="icon"><use href="#i-handoff" /></svg>
+            </div>
+            <p class="eyebrow center">TUDO PRONTO</p>
+            <h2 id="handoffTitle">Passe o dispositivo</h2>
+            <p class="handoff-text" id="handoffText">
+              Agora é a vez de quem vai adivinhar. Entregue a tela — a palavra secreta continua escondida.
+            </p>
+            <div class="handoff-preview">
+              <div class="preview-chip">
+                <span>Palavra</span>
+                <strong id="handoffLength">8 letras</strong>
+              </div>
+              <div class="preview-chip preview-chip-hint">
+                <span>Dica</span>
+                <strong id="handoffHint">—</strong>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-lg btn-block" id="startGameBtn" type="button">
+              <span>Estou pronto para adivinhar</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right" /></svg>
+            </button>
+            <button class="btn btn-ghost btn-block" id="editChallengeBtn" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-left" /></svg>
+              <span>Voltar e editar</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- TELA DO JOGO -->
+        <section class="screen screen-game" id="screen-game" aria-label="Jogo em andamento" aria-hidden="true">
+          <div class="game-top">
+            <aside class="hint-card glass" aria-label="Dica">
+              <div class="hint-icon" aria-hidden="true"><svg class="icon"><use href="#i-bulb" /></svg></div>
+              <div class="hint-body">
+                <span class="hint-label">Dica</span>
+                <p id="hintText">—</p>
+              </div>
+            </aside>
+
+            <aside class="attempts-card glass" aria-label="Tentativas restantes">
+              <div class="attempts-head">
+                <span>Tentativas restantes</span>
+                <strong id="attemptsCount">6</strong>
+              </div>
+              <div class="pips" id="pips" aria-hidden="true"></div>
+              <div class="attempts-meta">
+                <span id="wrongCount">0 erros</span>
+                <span class="dot-sep">·</span>
+                <span id="wordLengthLabel">8 letras</span>
+              </div>
+            </aside>
+          </div>
+
+          <div class="play-area">
+            <div class="feedback" id="feedback" aria-live="polite"></div>
+            <div class="word-row" id="wordRow" role="group" aria-label="Palavra secreta"></div>
+            <div class="keyboard" id="keyboard" aria-label="Teclado de letras"></div>
+            <p class="keyboard-hint">
+              <svg class="icon" aria-hidden="true"><use href="#i-keyboard" /></svg>
+              No computador, use também o teclado físico
+            </p>
+          </div>
+        </section>
+
+        <!-- TELA DE RESULTADO -->
+        <section class="screen screen-result" id="screen-result" aria-labelledby="resultTitle" aria-describedby="resultSub" aria-hidden="true">
+          <div class="result-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultSub">
+            <div class="result-badge" id="resultBadge" aria-hidden="true">
+              <svg class="icon"><use id="resultBadgeUse" href="#i-crown" /></svg>
+            </div>
+            <p class="eyebrow center" id="resultKicker">VITÓRIA</p>
+            <h2 id="resultTitle">Você decifrou o enigma!</h2>
+            <p class="result-sub" id="resultSub">As chamas resistiram e a palavra secreta foi revelada.</p>
+
+            <div class="reveal-panel">
+              <span class="reveal-label" id="revealLabel">Palavra secreta</span>
+              <div class="reveal-word" id="revealWord"></div>
+              <p class="reveal-hint">
+                <svg class="icon" aria-hidden="true"><use href="#i-bulb" /></svg>
+                <span id="revealHint"></span>
+              </p>
+            </div>
+
+            <div class="result-stats">
+              <div><span>Letras</span><strong id="statLetters">8</strong></div>
+              <div><span>Tentativas</span><strong id="statGuesses">7</strong></div>
+              <div><span>Erros</span><strong id="statErrors">2/6</strong></div>
+            </div>
+
+            <div class="result-actions">
+              <button class="btn btn-primary btn-lg" id="resultPrimaryBtn" type="button">
+                <span id="resultPrimaryLabel">Criar novo desafio</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right" /></svg>
+              </button>
+              <button class="btn btn-secondary btn-lg" id="resultSecondaryBtn" type="button">
+                <svg class="icon" aria-hidden="true"><use id="resultSecondaryIcon" href="#i-refresh" /></svg>
+                <span id="resultSecondaryLabel">Jogar esta palavra de novo</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Diálogo de confirmação -->
+      <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+        <div class="confirm-inner">
+          <div class="confirm-icon" aria-hidden="true"><svg class="icon"><use href="#i-info" /></svg></div>
+          <h2 id="confirmTitle">Abandonar este desafio?</h2>
+          <p id="confirmText">A palavra secreta e o progresso serão perdidos.</p>
+          <div class="confirm-actions">
+            <button class="btn btn-primary" id="confirmStayBtn" type="button">Continuar jogando</button>
+            <button class="btn btn-danger-ghost" id="confirmLeaveBtn" type="button">Sair para o início</button>
+          </div>
+        </div>
+      </dialog>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <noscript>
+      <div class="noscript">Ative o JavaScript para jogar o Forca Arcana.</div>
+    </noscript>
+  </body>
+</html>
