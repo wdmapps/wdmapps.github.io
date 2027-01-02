@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="ContasH 2">
+<meta name="theme-color" content="#111948"><title>ContasH 2 • A aventura da Helena</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="estrela.svg"><link rel="apple-touch-icon" href="icon192.png">
+<link rel="stylesheet" href="visual.css"><script src="avatar.js" defer></script><script src="pessoas.js" defer></script><script src="fases.js" defer></script><script src="musica.js" defer></script><script src="jogo.js" defer></script>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="volume" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="quiet" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/><path d="M16 9l6 6m0-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3" fill="currentColor"/><path d="M7 11V8a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="12" cy="16" r="2" fill="#182254"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></symbol>
+<symbol id="apple" viewBox="0 0 80 84"><path d="M39 32Q40 18 31 7" fill="none" stroke="#773520" stroke-width="5" stroke-linecap="round"/><path d="M40 18Q40 0 65 4Q60 20 40 18" fill="#7fd825" stroke="#359252" stroke-width="2"/><path d="M40 24C-7 3 0 70 24 78Q32 80 40 77Q48 80 56 78C80 70 87 3 40 24" fill="url(#red)" stroke="#9e1039" stroke-width="2"/><path d="M16 42q1-10 10-11" fill="none" stroke="#ffc3ac" stroke-width="6" stroke-linecap="round"/><g fill="#4a2133"><ellipse cx="28" cy="50" rx="3.5" ry="5"/><ellipse cx="52" cy="50" rx="3.5" ry="5"/></g><path d="M34 56q6 10 12 0" stroke="#4a2133" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+<radialGradient id="red" cx=".4" cy=".3" r=".7"><stop stop-color="#ff7952"/><stop offset=".6" stop-color="#fa3843"/><stop offset="1" stop-color="#c90641"/></radialGradient>
+</defs></svg>
+<main><section id="world" aria-label="Mapa da aventura"><div id="lights" aria-hidden="true"></div><div id="places"></div><div id="walker"></div><div id="routeStatus" role="status" hidden></div></section>
+<section id="panel"><header><button id="player"></button><button id="wallet" aria-label="Moedas e acessórios"></button><button id="ranking" class="round" aria-label="Ranking e jogadores">🏆</button><button id="sound"></button></header>
+<div id="intro"><h1 aria-label="ContasH 2">Contas<span>H</span> <span class="sequel">2</span></h1><div class="subtitle">A aventura da Helena</div></div>
+<div id="story"></div><footer id="actions"></footer>
+<button id="install" type="button" aria-label="Instalar ContasH 2">
+<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
+Instalar</button></section>
+<section id="challenge" hidden></section>
+<dialog id="modal"><div id="inside"></div><button id="close" type="button">Fechar</button></dialog>
+<div role="status" id="notice"></div></main>
+<audio id="song" src="estrada.mp3" loop preload="none"></audio>
+</body></html>
